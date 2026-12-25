@@ -450,6 +450,7 @@ Machine verification (confirming findings from our executable Python reference~\
   \item \textbf{Case~2.2.3 (p.~33, Fig.~32):} The prose assigns $e_i e'_i \in G_A$ for $1 \le i \le t$, colliding with $e'_t e_t \in G_B$. Figure~32 correctly shows $e_i e'_i \in G_A$ for $1 \le i < t$, while the final face $(d_x, e_t, a_y)$ uses support edge $d_x a_y$ ($d_x e'_t, a_y e'_t \in G_A$ and $e_t e'_t, e_t a_y \in G_B$).
   \item \textbf{Property~17 (p.~40, Fig.~35):} When gluing $T_{\mathrm{int}}^*$ into $T_{\mathrm{ext}}^*$ after deleting the $f$-vertex of separating triangle $(a', b', c')$ (with support edge $a'b'$), the prose writes $A'_i = A_i \setminus \{a'b', b'c'\}$. Removing $a'b'$ would drop the shared edge from $A'_i$ and break the $2$-sum along $a'b'$; the correct deletion is $\{a'c', b'c'\}$ (i.e., deleting bridge $b'c'$ from $A_i$ and bridge $c'a'$ from $B_i$, preserving $a'b'$), matching Figure~35.
 \end{enumerate}
+All three errata remain uncorrected in the August 2008 LIRMM preprint~\cite{Goncalves2008} and, to the best of our knowledge, were not previously catalogued in the published literature prior to our companion reference implementation~\cite{OpdPython} and this formalization. We emphasize that each is a localized prose or indexing slip rather than a conceptual flaw in Gon\c{c}alves's argument: in every case, the paper's accompanying figures (and, in Case~2.2, the immediately following subcase split) already depict the intended construction, which explains why they went unrecorded in informal reading while immediately surfacing under executable auditing and machine verification.
 
 \subsection{Lean~4 Proof Engineering Lessons}
 
@@ -518,6 +519,7 @@ Our formalization fills that gap for genus-$0$ combinatorial maps and outerplana
   \item Extracting a verified, executable linear-time algorithm in Lean~4 that produces certified outerplanar bipartitions directly.
 \end{enumerate}
 
+{\small
 \begin{thebibliography}{12}
 
 \bibitem{CGH1971}
@@ -586,5 +588,6 @@ L.~Noschinski.
 \newblock \emph{Mathematics in Computer Science}, 9(1):23--39, 2015.
 
 \end{thebibliography}
+}
 
 \end{document}
