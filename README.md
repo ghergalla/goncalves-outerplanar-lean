@@ -17,6 +17,7 @@ theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
 
 ## Certification Summary
 
+- **Implementation**: Google Antigravity with Gemini Neon on High (High thinking level), machine-checked by the Lean 4 kernel
 - **Toolchain**: Lean `v4.37.1` with Mathlib (`58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf`)
 - **Size**: 20 Lean files (27,676 lines), 147 definitions/structures, 506 theorems/lemmas
 - **Zero gaps**: 0 `sorry`, 0 `admit`, 0 custom `axiom`s, 0 code warnings
