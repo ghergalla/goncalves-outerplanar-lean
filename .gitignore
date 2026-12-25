@@ -1,0 +1,19 @@
+# Lean / Lake build artifacts
+.lake
+build/
+
+# LaTeX intermediate files (keep paper/main.tex and paper/main.pdf)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.bbl
+paper/*.blg
+
+# OS / Editor files
+.DS_Store
+*.swp
+*~

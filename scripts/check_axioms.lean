@@ -1,0 +1,7 @@
+import OuterplanarPartition.Main
+
+#print axioms OuterplanarPartition.planar_outerthickness_le_two
+#print axioms OuterplanarPartition.planarTriangulation_outerthickness_le_two
+#print axioms OuterplanarPartition.property_17
+#print axioms OuterplanarPartition.property_13
+#print axioms OuterplanarPartition.property_14

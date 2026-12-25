@@ -1,0 +1,589 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!60!black]{hyperref}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+% Clean Lean 4 code listing style (ASCII-safe for standard pdflatex / arXiv)
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,where,by,let,have,exact,obtain,refine,intro,
+    inductive,namespace,end,import,open,variable,Prop,Type,Set,Finset,List,Fin,Bool,
+    noncomputable,section,private,classical},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]"
+}
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!65!black}\bfseries,
+  commentstyle=\color{gray!70!black}\itshape,
+  stringstyle=\color{red!55!black},
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{gray!4},
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.8em,
+  belowskip=0.8em,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  literate=
+    {∀}{{$\forall$}}1
+    {∃}{{$\exists$}}1
+    {∧}{{$\wedge$}}1
+    {∨}{{$\vee$}}1
+    {¬}{{$\neg$}}1
+    {→}{{$\to$}}1
+    {↔}{{$\leftrightarrow$}}1
+    {≤}{{$\le$}}1
+    {≥}{{$\ge$}}1
+    {≠}{{$\ne$}}1
+    {∈}{{$\in$}}1
+    {∉}{{$\notin$}}1
+    {∪}{{$\cup$}}1
+    {∩}{{$\cap$}}1
+    {⊔}{{$\sqcup$}}1
+    {⊓}{{$\sqcap$}}1
+    {≃}{{$\simeq$}}1
+    {↪}{{$\hookrightarrow$}}1
+    {∘}{{$\circ$}}1
+    {σ}{{$\sigma$}}1
+    {α}{{$\alpha$}}1
+    {φ}{{$\varphi$}}1
+    {π}{{$\pi$}}1
+    {ℤ}{{$\mathbb{Z}$}}1
+    {ℕ}{{$\mathbb{N}$}}1
+    {⊥}{{$\bot$}}1
+    {⁻¹}{{$^{-1}$}}2
+    {₁}{{$_1$}}1
+    {₂}{{$_2$}}1
+    {⦃}{{$\{\!\{$}}1
+    {⦄}{{$\}\!\}$}}1
+}
+
+\newcommand{\code}[1]{\ifmmode\text{\ttfamily\small #1}\else{\ttfamily\small\def\_{\textunderscore\allowbreak}#1}\fi}
+\newcommand{\Vact}{V_{\mathrm{act}}}
+\emergencystretch=1.5em
+
+\title{\textbf{A Formal Combinatorial Proof of Gon\c{c}alves's\\ Outerthickness Theorem in Lean 4}}
+\author{Andrew C.\ Gallagher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In 1971, Chartrand, Geller, and Hedetniemi conjectured that every planar graph can be edge-partitioned into two outerplanar graphs (i.e., every planar graph has outerthickness at most~$2$). After three decades of partial results, Daniel Gon\c{c}alves settled the conjecture in 2005 via an intricate structural induction on stellations of planar triangulations into chordal outerplanar graphs (COGs). Because the proof relies on an 11-case mutual strong induction over 3-bounded $W$-triangulations together with separating 3-cycle decompositions and delicate orientation invariants---and because the 2008 extended preprint contains several prose typos that disagree with its figures---machine-checked certification is particularly valuable.
+
+We present a complete, 100\% combinatorial formalization of Gon\c{c}alves's theorem in Lean~4 with Mathlib. To our knowledge, this is the first machine-verified proof of the theorem in any proof assistant. Avoiding continuous $\mathbb{R}^2$ point-set topology and the continuous Jordan Curve Theorem entirely, we formalize finite planar graphs as finite genus-$0$ combinatorial maps (dart sets with fixed-point-free edge involution~$\alpha$, vertex rotation~$\sigma$, face permutation $\varphi = \sigma^{-1} \circ \alpha$, and Euler characteristic $|V| - |E| + |F| = 2C$) and formalize outerplanarity via non-crossing cyclic vertex orderings. On this foundation we build reusable Lean~4 libraries for (i)~Euler's inequality, discrete bridge--face duality, combinatorial cycle unzipping, triangulation augmentation, and separating 3-cycle splitting; (ii)~chordal outerplanar graph gluing (1-sums, 2-sums along sides, bridge-path gluing, fan attachments, and simplicial vertex deletion); and (iii)~all 11 cases of Gon\c{c}alves's Properties~13 and~14 plus Property~17. The completed development spans 27{,}676 lines across 20 Lean modules (147 definitions/structures and 506 theorems/lemmas), builds cleanly with zero \code{sorry}, zero \code{admit}, and zero custom axioms, and depends exclusively on Lean's three standard axioms (\code{propext}, \code{Classical.choice}, \code{Quot.sound}). The formalization is publicly available at \url{https://github.com/ghergalla/goncalves-outerplanar-lean}.
+\end{abstract}
+
+\noindent\textbf{Keywords:} formal verification, Lean~4, Mathlib, planar graphs, outerplanar graphs, outerthickness, combinatorial maps, Gon\c{c}alves's theorem.
+
+\section{Introduction}
+\label{sec:intro}
+
+The \emph{outerthickness} $\theta_o(G)$ of a finite simple graph $G = (V, E)$, introduced by Guy~\cite{Guy1974} in analogy with graph thickness, is the minimum number of outerplanar subgraphs whose edge sets partition~$E$. In 1971, Chartrand, Geller, and Hedetniemi~\cite{CGH1971} conjectured that every planar graph has outerthickness at most~$2$:
+
+\begin{theorem}[Gon\c{c}alves~\cite{Goncalves2005,Goncalves2008}]
+\label{thm:main}
+Every finite simple planar graph $G = (V, E)$ admits an edge bipartition $E = A \sqcup B$ such that both $(V, A)$ and $(V, B)$ are outerplanar.
+\end{theorem}
+
+This bound is tight: $K_4$ is planar but not outerplanar, so $\theta_o(K_4) = 2$. Partial progress spanned more than three decades. Elmallah and Colbourn~\cite{EC1988} proved that every planar graph can be edge-partitioned into two partial $3$-trees (and handled $4$-connected planar graphs into two outerplanar graphs). Heath~\cite{Heath1991} announced an algorithm for general planar graphs, though subsequent literature noted gaps in early claimed proofs~\cite{Goncalves2008}. Independently, Kedlaya~\cite{Kedlaya1996} and Ding, Oporowski, Sanders, and Vertigan~\cite{DOSV2000} showed that every planar graph decomposes into two series--parallel (partial $2$-tree) graphs, and Kedlaya further exhibited planar graphs that admit no edge bipartition into two outerplanar subgraphs in which either part retains an outerplanar embedding inside the given plane drawing.
+
+Daniel Gon\c{c}alves resolved the conjecture affirmatively in STOC~2005~\cite{Goncalves2005}, with full proof details appearing in his 2008 extended preprint~\cite{Goncalves2008}. Rather than partitioning $G$ directly into arbitrary outerplanar graphs, Gon\c{c}alves first augments $G$ to a planar triangulation~$T$ and proves a much stronger inductive statement: the stellation $T^*$ (obtained by placing an auxiliary $f$-vertex inside each inner triangular face) admits an \emph{extendable} edge bipartition into two \emph{chordal outerplanar graphs} (COGs) satisfying strong connectivity, bridge, and side invariants on the boundary. Removing all separating $3$-cycles reduces general triangulations (Property~17) to $4$-connected near-triangulations with a chordless $3$-boundary ($W$-triangulations), which are then handled by an 11-case mutual strong induction (Properties~13 and~14).
+
+\paragraph{Why machine verification?}
+Gon\c{c}alves's proof is an ideal candidate for formal verification for three reasons:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \emph{Case-analysis complexity.} The mutual induction encompasses 11 distinct geometric subcases (\code{Base\_K3}, Cases~1.1--1.4.2, and Cases~2.1--2.2.4) with 7--8 simultaneous structural invariants per subcase, frequent orientation reversals (mirroring), and multi-stage fan-peeling and gluing operations.
+  \item \emph{Subtle errata in the 2008 preprint.} Independent executable auditing (in the companion Python reference implementation~\cite{OpdPython}) and our Lean formalization confirm three concrete prose typos in~\cite{Goncalves2008} (in Case~2.2, Case~2.2.3, and Property~17) where the text contradicts the paper's own figures; machine verification guarantees that no remaining edge case or orientation mismatch is overlooked.
+  \item \emph{Elimination of continuous topology.} Textbooks and papers routinely invoke the Jordan Curve Theorem visually to separate the interior and exterior of a cycle in a triangulation. Formalizing such arguments via $\mathbb{R}^2$ topology is notoriously heavy; replacing them with finite genus-$0$ combinatorial maps and Euler characteristic yields a clean, self-contained, purely algebraic proof.
+\end{enumerate}
+
+\paragraph{Contributions.}
+We report a complete, machine-verified formalization of Theorem~\ref{thm:main} in Lean~4 (\code{v4.37.1}) with Mathlib:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{First machine-verified proof.} To the best of our knowledge, this is the first formal proof of Gon\c{c}alves's outerthickness theorem in Lean or any other proof assistant.
+  \item \textbf{Zero-topology combinatorial map library.} In 10{,}926 lines across \code{DartMap}, \code{DartMapOps}, \code{GraphMap}, \code{CycleUnzip}, \code{PlanarTriangulation}, \code{WTriangulation}, \code{WTriangulationOps}, and \code{CombinatorialMap}, we develop finite combinatorial maps from scratch, proving Euler's inequality $\chi(M) \le 2C(M)$, discrete bridge--face duality, simple-cycle unzipping, triangulation augmentation, separating $3$-cycle splitting, BFS adjacent paths, and a purely discrete proof of the Case~2.2 separation lemma ($z \in \{x, x-1\}$).
+  \item \textbf{Reusable COG gluing toolkit.} In 2{,}937 lines (\code{Outerplanar}, \code{OuterplanarGluing}), we formalize outerplanarity via non-crossing cyclic vertex orderings and prove an algebraic closure toolkit for COGs under $1$-sums, $2$-sums along sides, bridge-path gluing, fan attachments, bridge deletions, and simplicial vertex deletions.
+  \item \textbf{Complete verified proof of Properties~13, 14, and~17.} All 11 mutual-induction cases, the separating $3$-cycle decomposition, and the final theorem \code{planar\_outerthickness\_le\_two} compile with zero \code{sorry}, zero \code{admit}, zero custom axioms, and zero code warnings.
+\end{itemize}
+
+\section{Trusted Combinatorial Definitions}
+\label{sec:definitions}
+
+In any formalization, the trustworthiness of a kernel-checked theorem depends on the fidelity of its top-level definitions. We deliberately keep the trusted base tiny, transparent, and 100\% finite-combinatorial.
+
+\subsection{Outerplanarity via Non-Crossing Cyclic Orderings}
+
+Two unordered pairs $\{a, b\}$ and $\{c, d\}$ of natural numbers \emph{cross} on a circle if their endpoints strictly alternate:
+\begin{lstlisting}
+def Crosses (a b c d : ℕ) : Prop :=
+  (min a b < min c d ∧ min c d < max a b ∧ max a b < max c d) ∨
+  (min c d < min a b ∧ min a b < max c d ∧ max c d < max a b)
+\end{lstlisting}
+A finite simple graph $G$ on a finite vertex type $V$ is defined to be \emph{outerplanar} if its vertices admit a cyclic ordering in which no two edges cross as chords (in \code{Outerplanar.lean}):
+\begin{lstlisting}
+def IsOuterplanar {V : Type*} [Fintype V] (G : SimpleGraph V) : Prop :=
+  ∃ π : V ≃ Fin (Fintype.card V),
+    ∀ ⦃u v x y : V⦄, G.Adj u v → G.Adj x y → ¬ Crosses (π u) (π v) (π x) (π y)
+\end{lstlisting}
+This matches the standard combinatorial characterization of outerplanar graphs: a finite simple graph admits a planar drawing with all vertices on the outer face if and only if its vertices can be placed on a circle so that all edges drawn as straight-line chords are pairwise non-crossing (equivalently, it has book thickness~$1$). We immediately prove that \code{IsOuterplanar} is equivalent to admitting an injective non-crossing map $\pi : V \hookrightarrow \mathbb{N}$ (\code{isOuterplanar\_iff\_emb\_nat}), is closed under arbitrary subgraphs (\code{IsOuterplanar.mono}) and induced subgraphs (\code{IsOuterplanar.induce}), and holds trivially for the empty graph (\code{isOuterplanar\_bot}) and any graph with $|V| \le 3$ (\code{isOuterplanar\_of\_card\_le\_three}).
+
+\subsection{Planarity via Finite Genus-\texorpdfstring{$0$}{0} Combinatorial Maps}
+
+A finite \emph{combinatorial map} (or rotation system) on a finite set of darts $D$ consists of a fixed-point-free involution $\alpha : \operatorname{Perm} D$ pairing opposite half-edges and a vertex rotation permutation $\sigma : \operatorname{Perm} D$ (\code{DartMap.lean}):
+\begin{lstlisting}
+structure DartMap (D : Type*) [Fintype D] [DecidableEq D] where
+  α : Equiv.Perm D
+  σ : Equiv.Perm D
+  α_inv : ∀ d, α (α d) = d
+  α_no_fix : ∀ d, α d ≠ d
+\end{lstlisting}
+Its face permutation is $\varphi := \sigma^{-1} \circ \alpha$. Writing $V(M)$, $E(M)$, and $F(M)$ for the numbers of orbits of $\sigma$, $\alpha$, and $\varphi$ respectively, and $C(M)$ for the number of connected components of the action of $\langle \alpha, \sigma \rangle$ on~$D$, the Euler characteristic is $\chi(M) := |V(M)| - |E(M)| + |F(M)| \in \mathbb{Z}$, and $M$ has \emph{genus zero} iff
+\[
+  \code{M.IsGenusZero} \quad:\Longleftrightarrow\quad \chi(M) = 2\,C(M).
+\]
+For a finite simple graph $G$ on $V$, let $\code{GraphDart G} := \{ (u, v) \in V \times V \mid G.\mathrm{Adj}\;u\;v \}$ be its set of directed edges, equipped with the reversal involution $\alpha(u, v) = (v, u)$. A \emph{genus-$0$ combinatorial embedding} of $G$ is a permutation $\sigma$ of $\code{GraphDart G}$ that preserves source vertices, acts transitively on the outgoing darts at every active (non-isolated) vertex, and yields a genus-$0$ \code{DartMap} (\code{GraphMap.lean}):
+\begin{lstlisting}
+structure GenusZeroMap (G : SimpleGraph V) where
+  σ : Equiv.Perm (GraphDart G)
+  σ_fst : ∀ d : GraphDart G, (σ d).1.1 = d.1.1
+  σ_trans : ∀ d₁ d₂ : GraphDart G, d₁.1.1 = d₂.1.1 → σ.SameCycle d₁ d₂
+  genus_zero : (toDartMapOfSigma G σ).IsGenusZero
+
+def IsPlanar (G : SimpleGraph V) : Prop := Nonempty (GenusZeroMap G)
+\end{lstlisting}
+By classical surface topology (Heffter--Edmonds rotation systems), a finite simple graph embeds in the $2$-sphere $S^2$ (hence in $\mathbb{R}^2$) if and only if each connected component admits a rotation system satisfying Euler's genus-$0$ identity $|V_{\mathrm{act}}| - |E| + |F| = 2C$. Note that isolated vertices contribute neither darts nor obstruction to planarity; our \code{triangulatePlanarMap} handles disconnected graphs and isolated vertices cleanly by first connecting components and then subdividing all faces of length $\ge 4$.
+
+\subsection{Main Certified Statement}
+
+With these two definitions, the top-level theorem in \code{OuterplanarPartition/Main.lean} reads:
+\begin{lstlisting}
+theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
+    ∃ A B : SimpleGraph V, Disjoint A B ∧ A ⊔ B = G ∧ IsOuterplanar A ∧ IsOuterplanar B
+\end{lstlisting}
+Here \code{Disjoint A B} means no edge lies in both $A$ and $B$, and \code{A $\sqcup$ B = G} means their edge sets union to $E(G)$.
+
+\section{Chordal Outerplanar Graphs and the Algebraic Gluing Toolkit}
+\label{sec:cog}
+
+A finite simple graph $G$ is \emph{chordal} (\code{IsChordal G}) if every cycle of length $\ge 4$ has a chord between two non-consecutive cycle vertices, and is a \emph{chordal outerplanar graph} (\code{IsCOG G}) if \code{IsOuterplanar G $\wedge$ IsChordal G}. Two structural edge predicates govern all gluing steps in Gon\c{c}alves's proof (\code{Outerplanar.lean}):
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{COG bridge} (\code{IsCOGBridge G u v}): $G.\mathrm{Adj}\;u\;v$ and $u, v$ have \emph{no} common neighbor in $G$. In a chordal graph, we prove \code{IsChordal.isCOGBridge\_iff\_isBridge}: an edge has no common neighbor if and only if it is a graph-theoretic cut-edge (\code{G.IsBridge s(u, v)}).
+  \item \textbf{Side} (\code{IsSide G u v}): $G.\mathrm{Adj}\;u\;v$ and $u, v$ have \emph{at most one} common neighbor in $G$. Every COG bridge is a side, and in any outerplanar graph two adjacent vertices have at most two common neighbors (\code{IsOuterplanar.common\_neighbors\_le\_two}), since three common neighbors would force a $K_{2,3}$ minor (contradicting non-crossing orderings).
+\end{itemize}
+
+Rather than re-proving outerplanarity or chordality inside individual cases, we proved an algebraic closure toolkit in \code{Outerplanar.lean} and \code{OuterplanarGluing.lean}. For graphs $G_1, G_2$ supported on vertex sets $S_1, S_2 \subseteq V$:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{$1$-sum} (\code{IsCOG.oneSum}): If $S_1 \cap S_2 \subseteq \{v\}$, then $G_1 \sqcup G_2$ is a COG. The non-crossing ordering of $G_1 \sqcup G_2$ is built by cyclically shifting both $\pi_1, \pi_2$ to place $v$ at~$0$ and concatenating the shifted orderings. All bridges and sides of $G_1$ and $G_2$ are preserved (\code{IsSide.oneSum\_left}, \code{IsCOGBridge.oneSum\_left}).
+  \item \textbf{$2$-sum along a shared side} (\code{IsCOG.twoSum\_side}): If $S_1 \cap S_2 \subseteq \{u, v\}$ and both $\code{IsSide}\;G_1\;u\;v$ and $\code{IsSide}\;G_2\;u\;v$ hold, then $G_1 \sqcup G_2$ is a COG. The key lemma (\code{nonCrossing\_adjacent\_of\_isSide}) shows that in a COG, if \code{IsSide G u v}, there exists a non-crossing ordering in which $u$ and $v$ are \emph{cyclically consecutive}; reversing one ordering and interleaving at $\{u, v\}$ yields a non-crossing ordering of $G_1 \sqcup G_2$, while chordality follows because any cycle crossing $\{u, v\}$ uses the chord $uv$.
+  \item \textbf{Gluing along a path of bridges} (\code{IsCOG.glueAlongBridges}): If $S_1 \cap S_2 = P$ is a simple path whose edges are bridges in $G_1$ (and present in $G_2$), then $G_1 \sqcup G_2$ is a COG. This is proved by induction on $|P|$: deleting a bridge of $G_1$ splits $G_1$ into two smaller COGs, reducing recursively to $1$-sums and $2$-sums.
+  \item \textbf{Deleting bridges and vertices} (\code{IsCOG.deleteEdges\_of\_bridges}, \code{IsCOG.deleteVert\_isCOG}): Deleting any set of bridges or any vertex preserves \code{IsCOG}. Crucially, deleting a common neighbor $x$ of an edge $uv$ turns $uv$ into a side (\code{IsCOG.isSide\_deleteVert\_of\_common\_neighbor}), and if $uv$ was already a side, deleting $x$ turns $uv$ into a bridge (\code{isCOGBridge\_deleteVert\_of\_isSide\_common}).
+  \item \textbf{Two-component preservation} (\code{HasTwoCompsSep}): Many steps require the $B$-graph to have exactly two connected components on $S$, separating boundary endpoints $b_1$ and $b_q$. We provide reusable combinators for gluing two-component COGs to connected COGs, to other two-component COGs (\code{IsCOG.glue\_twoComp\_to\_twoComp}), and along two disjoint bridge paths (\code{IsCOG.glue\_twoComp\_bridgePaths}), as well as capped triangle-fan constructors (\code{cappedRimFan\_props}, \code{cappedFan\_with\_lastSpokeCap\_props}, \code{cappedFan\_with\_splitLastFace\_props}).
+\end{enumerate}
+
+\section{Combinatorial Genus-\texorpdfstring{$0$}{0} Maps, Cycle Unzipping, and \texorpdfstring{$W$}{W}-Triangulations}
+\label{sec:maps}
+
+Figure~\ref{fig:arch} summarizes the layered dependency structure from finite combinatorial maps to the main theorem.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.95, transform shape,
+  box/.style={draw=black!65, rounded corners=3pt, fill=blue!5, minimum width=3.2cm, minimum height=0.78cm, align=center, font=\small},
+  boxg/.style={draw=black!65, rounded corners=3pt, fill=green!7, minimum width=3.2cm, minimum height=0.78cm, align=center, font=\small},
+  boxy/.style={draw=black!65, rounded corners=3pt, fill=orange!8, minimum width=3.2cm, minimum height=0.78cm, align=center, font=\small},
+  boxr/.style={draw=black!75, thick, rounded corners=3pt, fill=red!7, minimum width=5.6cm, minimum height=0.85cm, align=center, font=\small\bfseries},
+  arr/.style={-{Stealth[length=2.4mm]}, thick, black!70}
+]
+  \node[box] (dart) at (0,0) {\code{DartMap} / \code{DartMapOps}\\Euler ineq.\ \& map ops};
+  \node[box] (graph) at (4.5,0) {\code{GraphMap} / \code{CycleUnzip}\\Genus-$0$ graphs \& unzipping};
+  \node[boxg] (op) at (9.4,0) {\code{Outerplanar} / \code{Gluing}\\COGs, 1/2-sums, bridges};
+
+  \node[box] (ptri) at (0,-1.55) {\code{PlanarTriangulation}\\Augment \& sep.\ $3$-split};
+  \node[box] (wtri) at (4.5,-1.55) {\code{WTriangulation} / \code{CombMap}\\3-boundary, BFS adj.\ path};
+  \node[boxg] (stell) at (9.4,-1.55) {\code{Stellation}\\$V \oplus \mathrm{Tri}(V)$, \code{stripFVerts}};
+
+  \node[boxy, minimum width=6.6cm] (p1314) at (4.7,-3.1) {\code{Properties13\_14} (\code{Prop13Cases}, \code{Prop13Case14}, \code{Prop14Case21}, \code{Prop14Case22})\\11-case mutual strong induction on $|E(W)|$};
+
+  \node[boxy, minimum width=5.6cm] (p17) at (4.7,-4.55) {\code{Property17}\\Separating $3$-cycle induction \& $f$-vertex replacement};
+
+  \node[boxr] (main) at (4.7,-5.95) {\code{Main}: \code{planar\_outerthickness\_le\_two}\\Every finite planar graph decomposes into two outerplanar graphs};
+
+  \draw[arr] (dart) -- (graph);
+  \draw[arr] (graph) -- (ptri);
+  \draw[arr] (graph) -- (wtri);
+  \draw[arr] (ptri) -- (wtri);
+  \draw[arr] (op) -- (stell);
+  \draw[arr] (wtri) -- (p1314);
+  \draw[arr] (stell) -- (p1314);
+  \draw[arr] (ptri.west) -- ++(-0.45,0) |- (p17.west);
+  \draw[arr] (p1314) -- (p17);
+  \draw[arr] (p17) -- (main);
+  \draw[arr] ($(ptri.west)+(0,-0.2)$) -- ++(-0.8,0) |- (main.west);
+\end{tikzpicture}
+\caption{Module architecture of the Lean~4 formalization (20 source files, 27{,}676 lines).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Euler's Inequality and Discrete Bridge--Face Duality}
+
+In \code{DartMap.lean}, we prove Euler's inequality for \emph{every} finite combinatorial map $M$ by strong induction on the number of edges $|E(M)|$ via combinatorial edge deletion (\code{DartMap.deleteEdge}):
+\begin{theorem}[Euler's Inequality, \code{DartMap.euler\_ineq}]
+For every finite combinatorial map $M$, $\chi(M) \le 2\,C(M)$. Moreover, if $M$ has genus~$0$ ($\chi(M) = 2\,C(M)$), then deleting any edge $d$ preserves genus~$0$, and the two darts $d, \alpha(d)$ lie on the same $\varphi$-orbit if and only if deleting $d$ increases $C(M)$ by~$1$ (\code{IsGenusZero.sameCycle\_$\varphi$\_iff\_separates}).
+\end{theorem}
+This single discrete theorem plays the role of the Jordan Curve Theorem on edges: in a genus-$0$ map, an edge is a bridge if and only if both sides of it bound the same face. Dually, in \code{DartMapOps.lean}, inserting a diagonal edge inside a face of length $\ge 4$ splits that face into two faces while keeping $\chi$ and $C$ fixed, preserving genus~$0$.
+
+\subsection{Triangulation Augmentation and Combinatorial Cycle Unzipping}
+
+In \code{GraphMap.lean} and \code{PlanarTriangulation.lean}, we prove \code{triangulatePlanarMap}: every finite simple planar graph $G$ on $|V| \ge 3$ vertices is a subgraph of a \code{PlanarTriangulation V} (a connected genus-$0$ map on \code{Finset.univ} whose every face has length~$3$, with a distinguished outer face $(a, b, c)$). The construction first connects components by splicing vertex rotations, then repeatedly adds missing chords across faces of length $\ge 4$ (choosing a non-adjacent vertex pair on the face boundary, which always exists by a short combinatorial lemma avoiding parallel edges).
+
+To replace continuous Jordan curve separation along an arbitrary simple cycle $C = (v_0, \dots, v_{k-1})$ in a connected genus-$0$ map, \code{CycleUnzip.lean} implements \emph{combinatorial cycle unzipping} (\code{GenusZeroMap.unzipCycle}): we duplicate each cycle dart into a left (interior) and right (exterior) copy, partition the incident non-cycle darts according to the cyclic rotation $\sigma$ around each $v_i$, and prove via Euler characteristic accounting that the unzipped map disconnects into two genus-$0$ components---the \emph{interior} map $M_{\mathrm{int}}$ and the \emph{exterior} map $M_{\mathrm{ext}}$---meeting precisely along~$C$.
+
+From \code{unzipCycle} we derive the two core geometric decomposition primitives:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Separating $3$-cycle splitting} (\code{PlanarTriangulation.splitSeparatingTriangle}): Any $3$-cycle $(x, y, z)$ in a planar triangulation $T$ that does not bound a face splits $T$ into two strictly smaller planar triangulations $T_{\mathrm{ext}}$ and $T_{\mathrm{int}}$ ($|E(T_{\mathrm{ext}})|, |E(T_{\mathrm{int}})| < |E(T)|$) with $T_{\mathrm{ext}} \sqcup T_{\mathrm{int}} = T$, $V(T_{\mathrm{ext}}) \cap V(T_{\mathrm{int}}) = \{x, y, z\}$, and inner faces partitioning $F_{\mathrm{in}}(T)$ after replacing the new inner face $\{x,y,z\} \in F_{\mathrm{in}}(T_{\mathrm{ext}})$ by $F_{\mathrm{in}}(T_{\mathrm{int}})$.
+  \item \textbf{$W$-triangulations and chord splitting} (\code{WTriangulation.lean}): A \code{WTriangulation} is a connected genus-$0$ map with a simple outer cycle $C$ ($|C| \ge 3$), all inner faces triangular, and no separating $3$-cycles. Every planar triangulation with no separating $3$-cycles converts directly via \code{toWTriangulation}. Extracting the subgraph inside any simple CCW cycle yields a \code{WTriangulation} (\code{extractInsideCycle}); splitting along any chord of $C$ yields two strictly smaller $W$-triangulations (\code{splitAlongChord}); and reversing $\sigma \mapsto \sigma^{-1}$ and $C$ yields the mirrored orientation (\code{mirror}).
+\end{itemize}
+
+\subsection{Adjacent Path and Discrete Case 2.2 Separation}
+
+A \emph{$3$-boundary} (\code{IsThreeBoundary}) of a $W$-triangulation $W$ partitions its outer cycle into three chordless paths $(a_1,\dots,a_p)$, $(b_1,\dots,b_q)$, $(c_1,\dots,c_r)$ with $a_p = b_1$, $b_q = c_1$, $c_r = a_1$. When $|E(W)| > 3$ and there is no chord $a_i b_j$ or $a_i c_j$, \code{CombinatorialMap.lean} constructs the \emph{adjacent path} $(d_1, \dots, d_s, a_1)$ (\code{WTriangulation.adjacentPath}) as a shortest path (BFS) from the unique common interior neighbor $d_1$ of $b_1, b_2$ to $a_1$ inside $W[V_a]$, where $V_a$ is the set of vertices adjacent to $\{a_2,\dots,a_p\}$ excluding $\{a_2,\dots,a_p, b_2\}$. Because all inner faces are triangles and $W$ has no separating $3$-cycles, $W[V_a]$ is connected and the shortest path is chordless and disjoint from $b$- and $c$-paths (except at~$a_1$).
+
+In Case~2.2 of Property~14, given the sub-$W$-triangulation $T_{d_x a_y}$ with $(x, y) \neq (0, p-1)$ (0-indexed), Gon\c{c}alves selects an edge $d_z a_w \neq d_x a_y$ with $z \le x$ and $w \ge y$ that first maximizes~$z$ and then minimizes~$w$, and asserts that $z \in \{x, x-1\}$. In \code{case22\_find\_best\_zw}, we prove this completely discretely without Jordan curves: by the inductive precondition \code{pre.hprev\_a\_nbr}, every $k < x$ has some neighbor $a_w$ with $w \ge y$ in $T_{d_x a_y}$, and when $x = 0$ the edge $d_0 a_{p-1}$ witnesses $(0, p-1)$ with $p - 1 > y$. Taking the maximum $z \le x$ over the nonempty finite set of indices admitting such an edge immediately forces $z \ge x - 1$ whenever $x > 0$ (and $z = 0 = x$ when $x = 0$).
+
+\section{Extendable Stellations and Mutual Induction (Properties 13 \& 14)}
+\label{sec:prop1314}
+
+\subsection{Stellation and Extendability}
+
+For a graph $G$ on $V$ and a finite set of triangular faces $F \subseteq \code{Tri V}$ (3-element subsets of $V$), we define the stellated vertex type $\code{StellVert V} := V \oplus \code{Tri V}$ (\code{origVert} for $V$, \code{fVert} for $F$) and the stellation graph $\code{stellationGraph G F}$ connecting each $\code{fVert } f$ ($f \in F$) to the three vertices of~$f$. An \emph{extendable stellation} (\code{ExtendableStellation G verts F A B} in \code{Stellation.lean}) is an edge bipartition $A \sqcup B = \code{stellationGraph G F}$ supported on $\code{verts} \oplus F$ such that every $f$-vertex $v_f = \code{fVert } f$ ($f = \{u, v, w\} \in F$) has a $(2, 1)$ or $(1, 2)$ degree split in $(A, B)$ whose two same-color neighbors are joined by an edge of that same color (the \emph{support edge}):
+\[
+  \bigl(A(v_f, u) \wedge A(v_f, v) \wedge B(v_f, w) \wedge A(u, v)\bigr)
+  \;\vee\;
+  \bigl(B(v_f, u) \wedge B(v_f, v) \wedge A(v_f, w) \wedge B(u, v)\bigr).
+\]
+Stripping $f$-vertices (\code{stripFVerts}) is simply pullback along $\code{origVert} : V \hookrightarrow \code{StellVert V}$, which preserves disjointness, edge union, and outerplanarity (\code{IsOuterplanar.stripFVerts}).
+
+\subsection{Invariants of Properties 13 and 14}
+
+\paragraph{Property 13 (\code{Property13Inv}).}
+Given a $W$-triangulation $W$ with $3$-boundary $(a_1,\dots,a_p)$--$(b_1,\dots,b_q)$--$(c_1,\dots,c_r)$, there exist graphs $A, B$ on \code{StellVert V} satisfying:
+\begin{enumerate}[label=(\alph*),leftmargin=2em,itemsep=1pt]
+  \item \code{ExtendableStellation W.G W.verts W.innerFaces A B};
+  \item \code{IsCOG A} and \code{IsCOG B};
+  \item \code{ConnectedOn A V(W*)} (i.e., $A$ is connected on $V(W^*)$);
+  \item $\code{HasTwoCompsSep}\;B\;V(W^*)\;b_1\;b_q$ ($B$ has two components on $V(W^*)$ separating $b_1$ and $b_q = c_1$);
+  \item $\code{IsSide}\;A\;a_1\;a_2$ (the edge $a_1 a_2$ lies in $A$ as a side);
+  \item every edge $a_i a_{i+1}$ ($i \ge 2$) is a COG bridge of $B$;
+  \item every edge $b_j b_{j+1}$ is a COG bridge of $A$, and every edge $c_k c_{k+1}$ is a COG bridge of $B$.
+\end{enumerate}
+
+\paragraph{Property 14 (\code{Property14Inv}).}
+Given $T_{\mathrm{cur}} = T_{d_x a_y}$ satisfying \code{Prop14Preconds} (with outer cycle $a_1, d_s, \dots, d_x, a_y, \dots, a_p, b_2, \dots, b_q, c_2, \dots, c_{r-1}$, chordless boundary paths, interior vertices $d_0,\dots,d_{x-1}$, base triangle $(b_1, b_2, d_1)$, and neighbor invariant \code{hprev\_a\_nbr}), there exist $A, B$ on \code{StellVert V} satisfying (a)--(d) above together with:
+\begin{enumerate}[label=(\alph*'),start=5,leftmargin=2.2em,itemsep=1pt]
+  \item $\code{IsCOGBridge}\;A\;a_1\;d_s$, and every edge $d_i d_{i+1}$ ($i \ge x$) is a COG bridge of $A$;
+  \item $\code{IsSide}\;A\;d_x\;a_y$;
+  \item every edge $a_i a_{i+1}$ ($i \ge y$) is a COG bridge of $B$;
+  \item every edge $b_j b_{j+1}$ is a COG bridge of $A$, and every edge $c_k c_{k+1}$ is a COG bridge of $B$.
+\end{enumerate}
+
+\subsection{Mutual Strong Induction Across All 11 Cases}
+
+In \code{Properties13\_14.lean}, we prove \code{property\_13\_and\_14} by strong induction on an edge bound $n \ge |E(W)|$, dispatching cleanly to the 11 verified case theorems summarized in Table~\ref{tab:cases}. Figure~\ref{fig:geom} illustrates the $3$-boundary with its adjacent path (Case~1.4 / Property~14) alongside the separating $3$-cycle replacement (Property~17).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Case} & \textbf{Trigger Condition} & \textbf{Recursive Calls} & \textbf{Lean Theorem (Module)} \\
+\midrule
+\texttt{Base\_K3} & $|E(W)| = 3$ & Base case (single face $K_3^*$) & \texttt{prop13\_base\_K3} (\texttt{Prop13Cases}) \\
+\texttt{Case 1.1} & Chord $a_1 b_j$ ($1 \le j < q{-}1$) & $2{\times}\text{Prop.\ 13}$ (1 mirrored) & \texttt{prop13\_case\_11} (\texttt{Prop13Cases}) \\
+\texttt{Case 1.2} & Chord $a_i b_j$ ($i, j \ge 1$, max $j$) & $2{\times}\text{Prop.\ 13}$ (1 mirrored) & \texttt{prop13\_case\_12} (\texttt{Prop13Cases}) \\
+\texttt{Case 1.3} & Chord $a_i c_j$ ($i, j \ge 1$, max $i$) & $2{\times}\text{Prop.\ 13}$ (1 mirrored) & \texttt{prop13\_case\_13} (\texttt{Prop13Cases}) \\
+\texttt{Case 1.4.1} & No $a_i b_j, a_i c_j$; min $y{=}1$ & $\text{Prop.\ 14} + \text{cap}\,(a_1, a_2, d_s)$ & \texttt{prop13\_case\_14} (\texttt{Prop13Case14}) \\
+\texttt{Case 1.4.2} & No $a_i b_j, a_i c_j$; min $y \ge 2$ & $\text{Prop.\ 14} + \text{Prop.\ 13} + \text{fan}$ & \texttt{prop13\_case\_14} (\texttt{Prop13Case14}) \\
+\midrule
+\texttt{Case 2.1} & $x = 0$, $y = p{-}1$ ($d_1 a_p$) & $\text{Prop.\ 13} + \text{cap}\,(d_1, b_1, b_2)$ & \texttt{prop14\_case\_21} (\texttt{Prop14Case21}) \\
+\texttt{Case 2.2.1} & $z = x$, $w = y{+}1$ & $\text{Prop.\ 14} + \text{cap}\,(d_x, a_y, a_{y+1})$ & \texttt{prop14\_case\_221} (\texttt{Prop14Case21}) \\
+\texttt{Case 2.2.2} & $z = x{-}1$, $w = y$ & $\text{Prop.\ 14} + \text{cap}\,(d_x, d_{x-1}, a_y)$ & \texttt{prop14\_case\_222} (\texttt{Prop14Case21}) \\
+\texttt{Case 2.2.3} & $z = x$, $w \ge y{+}2$ (Fig.~32) & $\text{Prop.\ 14} + \text{Prop.\ 13} + \text{fan}$ & \texttt{prop14\_case\_223} (\texttt{Prop14Case22}) \\
+\texttt{Case 2.2.4} & $z = x{-}1$, $w > y$ & $\text{Prop.\ 14} + \text{Prop.\ 13} + \text{2-fan}$ & \texttt{prop14\_case\_224} (\texttt{Prop14Case22}) \\
+\bottomrule
+\end{tabular}
+\caption{All 11 cases of the mutual strong induction for Properties~13 and~14 (0-indexed conventions in Lean matching~\cite{OpdPython}).}
+\label{tab:cases}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92,
+  vtx/.style={circle, fill=black, inner sep=1.6pt},
+  fvtx/.style={diamond, draw=purple!80!black, fill=purple!18, inner sep=1.7pt},
+  eA/.style={thick, blue!75!black},
+  eB/.style={thick, red!75!black, dashed},
+  lbl/.style={font=\footnotesize}
+]
+  % Left panel: 3-boundary + adjacent path
+  \begin{scope}[shift={(0,0)}]
+    \node[font=\small\bfseries] at (2.2, 3.45) {(a) $3$-Boundary \& Adjacent Path};
+    \node[vtx, label=left:{\footnotesize $a_1=c_r$}] (a1) at (0,0.4) {};
+    \node[vtx, label=above left:{\footnotesize $a_y$}] (ay) at (1.5,2.15) {};
+    \node[vtx, label=above:{\footnotesize $a_p=b_1$}] (ap) at (2.8,2.55) {};
+    \node[vtx, label=above right:{\footnotesize $b_2$}] (b2) at (3.9,1.75) {};
+    \node[vtx, label=right:{\footnotesize $b_q=c_1$}] (bq) at (4.4,0.4) {};
+
+    \node[vtx, fill=teal!80!black, label=below:{\footnotesize $d_s$}] (ds) at (1.2,0.95) {};
+    \node[vtx, fill=teal!80!black, label=below:{\footnotesize $d_x$}] (dx) at (2.1,1.35) {};
+    \node[vtx, fill=teal!80!black, label=below right:{\footnotesize $d_1$}] (d1) at (3.0,1.55) {};
+
+    % Outer boundary
+    \draw[eB] (a1) -- (ay) -- (ap);
+    \draw[eA] (ap) -- (b2) -- (bq);
+    \draw[eB] (bq) .. controls (2.8,-0.25) and (1.4,-0.25) .. (a1);
+    % Adjacent path
+    \draw[eA, very thick] (a1) -- (ds) -- (dx) -- (d1);
+    \draw[thick, black!70] (d1) -- (ap) (d1) -- (b2);
+    \draw[eA, thick] (dx) -- (ay);
+    \node[lbl, blue!75!black] at (1.48,1.62) {$d_x a_y$};
+    \node[lbl, black!60] at (2.3,0.4) {$T_{d_x a_y}$};
+  \end{scope}
+
+  % Right panel: Property 17 f-vertex replacement
+  \begin{scope}[shift={(7.2,0)}]
+    \node[font=\small\bfseries] at (2.8, 3.45) {(b) Property 17 Replacement};
+    \node[vtx, label=below left:{\footnotesize $a'$}] (ap1) at (0.3,0.5) {};
+    \node[vtx, label=below right:{\footnotesize $b'$}] (bp1) at (2.3,0.5) {};
+    \node[vtx, label=above:{\footnotesize $c'$}] (cp1) at (1.3,2.3) {};
+    \node[fvtx, label=right:{\footnotesize $v$}] (v) at (1.3,1.15) {};
+
+    \draw[eA, very thick] (ap1) -- (bp1);
+    \draw[thick, black!55] (bp1) -- (cp1) -- (ap1);
+    \draw[eA] (v) -- (ap1);
+    \draw[eA] (v) -- (bp1);
+    \draw[eB] (v) -- (cp1);
+
+    \draw[-{Stealth[length=2.3mm]}, thick] (2.6,1.35) -- (3.35,1.35);
+
+    \node[vtx, label=below left:{\footnotesize $a'$}] (ap2) at (3.7,0.5) {};
+    \node[vtx, label=below right:{\footnotesize $b'$}] (bp2) at (5.9,0.5) {};
+    \node[vtx, label=above:{\footnotesize $c'$}] (cp2) at (4.8,2.3) {};
+    \fill[blue!8] (ap2.center) -- (bp2.center) -- (cp2.center) -- cycle;
+    \draw[eA, very thick] (ap2) -- (bp2);
+    \draw[thick, black!55] (bp2) -- (cp2) -- (ap2);
+    \node[lbl, align=center] at (4.8,1.18) {$T_{\mathrm{int}}^*$};
+    \node[font=\scriptsize, black!75] at (4.8,-0.28) {drop $b'c', c'a'$; keep $a'b'$};
+  \end{scope}
+\end{tikzpicture}
+\caption{(a) $3$-boundary and adjacent path $(d_1,\dots,d_s,a_1)$ defining $T_{d_x a_y}$ (solid blue: $A$-edges, dashed red: $B$-edges). (b) Property~17 deletes the $f$-vertex $v$ of separating triangle $(a',b',c')$ (support edge $a'b'$) and glues $T_{\mathrm{int}}^*$ after deleting bridges $b'c' \in A_i$ and $c'a' \in B_i$, keeping $a'b'$.}
+\label{fig:geom}
+\end{figure}
+
+In Cases~1.4.2, 2.2.3, and~2.2.4, the boundary between the sub-triangulations is not a single chord but a fan of triangular faces around a pivot vertex (or a double fan around $d_x$ and $d_{x-1}$ in Case~2.2.4). We factored the construction and COG/side/bridge proofs of these stellated fans into reusable lemmas (\code{cappedRimFan\_props}, \code{cappedFan\_with\_lastSpokeCap\_props}, \code{cappedFan\_with\_splitLastFace\_props}), which keeps every case theorem cleanly modular.
+
+\section{Separating 3-Cycle Decomposition (Property 17) and Main Theorem}
+\label{sec:prop17}
+
+Property~17 lifts Property~13 from $4$-connected triangulations to arbitrary finite planar triangulations (\code{OuterplanarPartition/Property17.lean}):
+
+\begin{theorem}[Property 17, \code{property\_17}]
+For every finite \code{PlanarTriangulation V} $T$ with outer face $(a, b, c)$, there exist COGs $A, B$ forming an extendable stellation of $T^*$ such that $A$ is connected on $V(T^*)$, $B$ has two connected components on $V(T^*)$ separating $b$ and $c$, \code{IsSide A a b}, \code{IsCOGBridge A b c}, and \code{IsCOGBridge B c a}.
+\end{theorem}
+
+\begin{proof}[Proof outline (formalized in \code{Property17.lean})]
+We proceed by strong induction on $|E(T)|$.
+If $T$ has no separating $3$-cycle, then $W := T.\code{toWTriangulation}$ has $3$-boundary $([a,b], [b,c], [c,a])$, and \code{property\_13} yields the invariant directly.
+
+Otherwise, pick a separating $3$-cycle $(x,y,z)$ and call $T.\code{splitSeparatingTriangle}$ to obtain strictly smaller triangulations $T_{\mathrm{ext}}$ and $T_{\mathrm{int}}^0$ with separating face $t = \{x,y,z\} \in F_{\mathrm{in}}(T_{\mathrm{ext}})$. Apply the induction hypothesis to $T_{\mathrm{ext}}$ to obtain $(A_e, B_e)$. By extendability of the $f$-vertex $v := \code{fVert } t$, there is a permutation $(a', b', c')$ of $\{x, y, z\}$ such that $v$ has degree~$2$ in one color (adjacent to $a', b'$ with support edge $a'b'$) and degree~$1$ in the other color (adjacent to $c'$). Reorient $T_{\mathrm{int}}^0$ via \code{reorientOuter} so its outer face is $(a', b', c')$ and apply the induction hypothesis to obtain $(A_i, B_i)$.
+
+Deleting $v$ from $(A_e, B_e)$ yields $(A'_e, B'_e)$. A single unified lemma (\code{reachable\_deleteVert\_of\_nbrs\_clique}) shows that deleting any vertex whose neighborhood is a clique---covering both the degree-$2$ triangle cap and the degree-$1$ pendant---preserves reachability on $V \setminus \{v\}$, hence preserves \code{ConnectedOn} and \code{HasTwoCompsSep}. Meanwhile, \code{IsCOG.isSide\_deleteVert\_of\_common\_neighbor} turns $a'b'$ into a side in the support color.
+
+In $(A_i, B_i)$, we delete the bridge $b'c'$ from $A_i$ and the bridge $c'a'$ from $B_i$, keeping $a'b'$:
+\begin{itemize}[leftmargin=1.6em]
+  \item $A'_i := A_i \setminus \{b'c'\}$ splits into \emph{two} connected COGs: $A_{ab}$ (containing $a', b'$ with \code{IsSide}~$a'b'$) and $A_c$ (containing $c'$). Gluing $A'_i$ to the support-color exterior graph is a $2$-sum along side $a'b'$ (\code{twoSum\_side}) followed by a $1$-sum at $c'$ (\code{glue\_deleteBridge\_twoComp}).
+  \item $B'_i := B_i \setminus \{c'a'\}$ splits into \emph{three} pairwise disjoint connected COGs containing $a'$, $b'$, and $c'$ respectively. Gluing $B'_i$ to the other exterior graph is three consecutive $1$-sums at $b'$, $c'$, and $a'$ (\code{glue\_deleteBridge\_threeComp}), preserving every connectivity, side, and bridge invariant unconditionally.
+\end{itemize}
+Because $b'c'$ is a bridge of $A_i$ and $c'a'$ is a bridge of $B_i$, neither deleted edge lies in any triangle of $A_i$ or $B_i$, so no $f$-vertex of $T_{\mathrm{int}}^*$ loses its support edge. Finally, a subtle corner case arises when the separating $3$-cycle shares the outer edge $\{a, b\}$ of $T$ with support edge $\{a', b'\} = \{a, b\}$ in $A_e$: since $a b$ is already a side of $A_e$ and $v$ is a common neighbor of $a$ and $b$, $v$ must be their \emph{unique} common neighbor in $A_e$, so deleting $v$ promotes $a b$ to a bridge of $A'_e$ (\code{isCOGBridge\_deleteVert\_of\_isSide\_common}); gluing $A_{ab}$ (where $a b$ is a side) along a bridge leaves at most one common neighbor, preserving \code{IsSide A a b}.
+\end{proof}
+
+\paragraph{Deriving Theorem~\ref{thm:main} (\code{Main.lean}).}
+Given any finite simple planar graph $G$ on $V$: if $|V| < 3$, take $(A, B) = (G, \bot)$ (trivial via \code{isOuterplanar\_of\_card\_le\_three} and \code{isOuterplanar\_bot}). If $|V| \ge 3$, call \code{triangulatePlanarMap} to embed $G \le T.G$ in a planar triangulation $T$, apply \code{property\_17} to $T$, strip $f$-vertices via \code{stripFVerts}, and restrict both outerplanar subgraphs to $G$ via $A := (\code{stripFVerts } A^*) \sqcap G$ and $B := (\code{stripFVerts } B^*) \sqcap G$, using \code{IsOuterplanar.mono}.
+
+\section{Errata Resolved, Engineering Lessons, and Audit}
+\label{sec:audit}
+
+\subsection{Three Prose Typos Resolved from Gon\c{c}alves (2008)}
+
+Machine verification (confirming findings from our executable Python reference~\cite{OpdPython}) formally validates the exact corrections to three prose typos in Gon\c{c}alves's 2008 extended preprint~\cite{Goncalves2008}:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Case~2.2 (pp.~11 and~30):} The prose states ``$d_z = d_x$ or $d_z = d_{x+1}$'', whereas the index ordering of the adjacent path $(d_1,\dots,d_s,a_1)$ and the subsequent Cases~2.2.2 and~2.2.4 require the predecessor $d_{x-1}$ (decreasing index toward $d_1$).
+  \item \textbf{Case~2.2.3 (p.~33, Fig.~32):} The prose assigns $e_i e'_i \in G_A$ for $1 \le i \le t$, colliding with $e'_t e_t \in G_B$. Figure~32 correctly shows $e_i e'_i \in G_A$ for $1 \le i < t$, while the final face $(d_x, e_t, a_y)$ uses support edge $d_x a_y$ ($d_x e'_t, a_y e'_t \in G_A$ and $e_t e'_t, e_t a_y \in G_B$).
+  \item \textbf{Property~17 (p.~40, Fig.~35):} When gluing $T_{\mathrm{int}}^*$ into $T_{\mathrm{ext}}^*$ after deleting the $f$-vertex of separating triangle $(a', b', c')$ (with support edge $a'b'$), the prose writes $A'_i = A_i \setminus \{a'b', b'c'\}$. Removing $a'b'$ would drop the shared edge from $A'_i$ and break the $2$-sum along $a'b'$; the correct deletion is $\{a'c', b'c'\}$ (i.e., deleting bridge $b'c'$ from $A_i$ and bridge $c'a'$ from $B_i$, preserving $a'b'$), matching Figure~35.
+\end{enumerate}
+
+\subsection{Lean~4 Proof Engineering Lessons}
+
+Formalizing a 45-page graph-theoretic induction cleanly in Lean~4 surfaced three practical techniques that kept compilation fast and modular:
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Existential abstraction barriers against definitional unfolding.} Directly rewriting through transparent definitions of \code{WTriangulation.rotateOuter} and \code{mirror} causes Lean's kernel/unifier to unfold large permutation terms during \code{simp}/\code{rw}. Wrapping them in opaque existential specifications (\code{exists\_rotateOuter}, \code{exists\_mirror\_rotateOuter}) reduced elaboration time dramatically.
+  \item \textbf{Factoring symmetric fan and bridge-gluing combinators.} Rather than duplicating outerplanarity/chordality arguments across the 11 cases, factoring \code{glue\_bridge\_side\_fan}, \code{glue\_twoComp\_to\_twoComp}, \code{glue\_twoComp\_bridgePaths}, and the three capped-fan lemmas kept every individual case proof under 500--900 lines with deterministic tactic execution.
+  \item \textbf{Decoupling combinatorial topology from case analysis.} Separating \code{DartMap}, \code{CycleUnzip}, \code{PlanarTriangulation}, and \code{WTriangulation} into standalone modules ensured that the entire induction in Properties~13, 14, and~17 never manipulates dart permutations directly---only high-level boundary paths, vertex/face partitions, and edge-count inequalities.
+\end{itemize}
+
+\subsection{Module Statistics and Axiom Certification}
+
+Table~\ref{tab:modules} lists the exact breakdown of all 20 Lean~4 files in the repository (Lean \code{v4.37.1}, Mathlib commit \code{58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf}). Running \code{lake build} completes with exit code~$0$ and zero code warnings across all modules, and \code{lake env lean scripts/check\_axioms.lean} outputs:
+\begin{lstlisting}
+'OuterplanarPartition.planar_outerthickness_le_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OuterplanarPartition.planarTriangulation_outerthickness_le_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OuterplanarPartition.property_17' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OuterplanarPartition.property_13' depends on axioms: [propext, Classical.choice, Quot.sound]
+'OuterplanarPartition.property_14' depends on axioms: [propext, Classical.choice, Quot.sound]
+\end{lstlisting}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Module (\code{OuterplanarPartition/})} & \textbf{Lines} & \textbf{Defs/Structs} & \textbf{Thms/Lemmas} \\
+\midrule
+\code{Outerplanar.lean} & 2{,}158 & 12 & 64 \\
+\code{OuterplanarGluing.lean} & 779 & 1 & 28 \\
+\code{DartMap.lean} & 1{,}564 & 9 & 63 \\
+\code{DartMapOps.lean} & 1{,}774 & 15 & 73 \\
+\code{GraphMap.lean} & 3{,}202 & 16 & 27 \\
+\code{CycleUnzip.lean} & 1{,}513 & 20 & 41 \\
+\code{PlanarTriangulation.lean} & 1{,}405 & 16 & 37 \\
+\code{WTriangulation.lean} & 1{,}853 & 16 & 25 \\
+\code{WTriangulationOps.lean} & 1{,}617 & 9 & 15 \\
+\code{CombinatorialMap.lean} & 1{,}278 & 9 & 26 \\
+\code{Stellation.lean} & 352 & 8 & 28 \\
+\code{Prop13\_14Defs.lean} & 1{,}513 & 15 & 19 \\
+\code{Prop13Cases.lean} & 1{,}261 & 0 & 10 \\
+\code{Prop13Case14.lean} & 1{,}649 & 0 & 8 \\
+\code{Prop14Case21.lean} & 2{,}034 & 0 & 9 \\
+\code{Prop14Case22.lean} & 2{,}402 & 0 & 12 \\
+\code{Properties13\_14.lean} & 202 & 0 & 3 \\
+\code{Property17.lean} & 1{,}059 & 1 & 16 \\
+\code{Main.lean} & 55 & 0 & 2 \\
+\code{OuterplanarPartition.lean} (root) & 6 & 0 & 0 \\
+\midrule
+\textbf{Total} & \textbf{27{,}676} & \textbf{147} & \textbf{506} \\
+\bottomrule
+\end{tabular}
+\caption{Exact inventory of the verified Lean~4 development.}
+\label{tab:modules}
+\end{table}
+
+\section{Related Work and Conclusion}
+\label{sec:related}
+
+Combinatorial maps (hypermaps and rotation systems) have a rich history in machine-checked graph theory. Gonthier's landmark formalization of the Four-Color Theorem in Coq~\cite{Gonthier2008} pioneered the use of finite hypermaps and planar Euler formulas to avoid point-set topology in the core graph-theoretic argument (bridging separately to continuous plane regions). In Isabelle/HOL, Nipkow, Bauer, and Schultz formalized planar graph enumeration for the Flyspeck project, and Noschinski~\cite{Noschinski2015} developed a comprehensive graph theory library with verified planarity certificates via combinatorial maps and Kuratowski subdivisions. Doczkal and Pous formalized treewidth-$2$ and minor-theoretic graph libraries in Coq. In Lean~4~\cite{Lean4,Mathlib2020}, while \code{SimpleGraph} provides an extensive general-purpose foundation, Mathlib does not yet include a general library for planar combinatorial maps, cycle unzipping, or outerplanar graphs.
+
+Our formalization fills that gap for genus-$0$ combinatorial maps and outerplanar graphs in Lean~4, and delivers the first complete machine-checked verification of Gon\c{c}alves's outerthickness theorem. Natural directions for future work include:
+\begin{enumerate}[leftmargin=1.6em]
+  \item Extending the formalization to Gon\c{c}alves's stronger $4$-connected statement (an $S$-free Hamiltonian bipartition into two COGs) via Properties~4 and~5;
+  \item Formally connecting \code{GenusZeroMap} and \code{IsOuterplanar} to continuous $\mathbb{R}^2$ embeddings once Mathlib acquires a formalized Jordan Curve Theorem;
+  \item Extracting a verified, executable linear-time algorithm in Lean~4 that produces certified outerplanar bipartitions directly.
+\end{enumerate}
+
+\begin{thebibliography}{12}
+
+\bibitem{CGH1971}
+G.~Chartrand, D.~Geller, and S.~Hedetniemi.
+\newblock Graphs with forbidden subgraphs.
+\newblock \emph{Journal of Combinatorial Theory, Series~B}, 10(1):12--41, 1971.
+
+\bibitem{DOSV2000}
+G.~Ding, B.~Oporowski, D.~P. Sanders, and D.~Vertigan.
+\newblock Partitioning graphs of bounded tree-width.
+\newblock \emph{Combinatorica}, 18(1):1--12, 1998; see also \emph{Journal of Combinatorial Theory, Series~B}, 79(2):221--246, 2000.
+
+\bibitem{EC1988}
+E.~S. Elmallah and C.~J. Colbourn.
+\newblock Partitioning the edges of a planar graph into two partial $k$-trees.
+\newblock \emph{Congressus Numerantium}, 66:69--80, 1988.
+
+\bibitem{OpdPython}
+A.~C. Gallagher.
+\newblock \code{outerplanar\_partitioning}: Executable Python reference implementation and interactive visualizer for Gon\c{c}alves's outerplanar edge-partition proof.
+\newblock \url{https://github.com/ghergalla/outerplanar_partitioning}, 2026.
+
+\bibitem{Goncalves2005}
+D.~Gon\c{c}alves.
+\newblock Edge partition of planar graphs into two outerplanar graphs.
+\newblock In \emph{Proceedings of the 37th Annual ACM Symposium on Theory of Computing (STOC~2005)}, pages 504--512. ACM, 2005.
+
+\bibitem{Goncalves2008}
+D.~Gon\c{c}alves.
+\newblock Edge partition of planar graphs into two outerplanar graphs (extended preprint).
+\newblock LIRMM, Universit\'e Montpellier~2, 2008. Available at \url{https://www.lirmm.fr/~goncalves/pmwiki/uploads/outer.pdf}.
+
+\bibitem{Gonthier2008}
+G.~Gonthier.
+\newblock Formal proof---The Four-Color Theorem.
+\newblock \emph{Notices of the American Mathematical Society}, 55(11):1382--1393, 2008.
+
+\bibitem{Guy1974}
+R.~K. Guy.
+\newblock Outercoarseness of graphs.
+\newblock In \emph{Combinatorics (Proceedings of the British Combinatorial Conference 1973)}, London Mathematical Society Lecture Note Series~13, pages 57--60. Cambridge University Press, 1974.
+
+\bibitem{Heath1991}
+L.~S. Heath.
+\newblock Edge coloring planar graphs with two outerplanar subgraphs.
+\newblock In \emph{Proceedings of the 2nd Annual ACM-SIAM Symposium on Discrete Algorithms (SODA~1991)}, pages 195--202, 1991.
+
+\bibitem{Kedlaya1996}
+K.~S. Kedlaya.
+\newblock Outerplanar partitions of planar graphs.
+\newblock \emph{Journal of Combinatorial Theory, Series~B}, 67(2):238--248, 1996.
+
+\bibitem{Mathlib2020}
+The mathlib Community.
+\newblock The Lean mathematical library.
+\newblock In \emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP~2020)}, pages 367--381. ACM, 2020.
+
+\bibitem{Lean4}
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean~4 theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE~28}, LNCS 12699, pages 625--635. Springer, 2021.
+
+\bibitem{Noschinski2015}
+L.~Noschinski.
+\newblock A graph library for Isabelle.
+\newblock \emph{Mathematics in Computer Science}, 9(1):23--39, 2015.
+
+\end{thebibliography}
+
+\end{document}
