@@ -89,7 +89,7 @@
 \emergencystretch=1.5em
 
 \title{\textbf{A Formal Combinatorial Proof of Gon\c{c}alves's\\ Outerthickness Theorem in Lean 4}}
-\author{Andrew C.\ Gallagher}
+\author{\vspace{-2ex}}
 \date{December 24, 2026}
 
 \begin{document}
@@ -189,7 +189,7 @@ With these two definitions, the top-level theorem in \code{OuterplanarPartition/
 theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
     ∃ A B : SimpleGraph V, Disjoint A B ∧ A ⊔ B = G ∧ IsOuterplanar A ∧ IsOuterplanar B
 \end{lstlisting}
-Here \code{Disjoint A B} means no edge lies in both $A$ and $B$, and \code{A $\sqcup$ B = G} means their edge sets union to $E(G)$.
+Here \code{Disjoint A B} means no edge lies in both $A$ and $B$, and \code{A $\sqcup$ B = G} means their edge sets union to $E(G)$. To certify that these top-level definitions are faithful and non-vacuous, a standalone external audit script (\code{scripts/audit\_check.lean}, living outside the library) independently proves: (i)~\code{Disjoint A B $\wedge$ A $\sqcup$ B = G} is equivalent to $E(A) \cap E(B) = \emptyset$ and $E(A) \cup E(B) = E(G)$ (\code{edge\_partition\_restated}, \code{edge\_partition\_pointwise}); (ii)~\code{Crosses} matches the open-arc alternation criterion and excludes shared endpoints (\code{crosses\_spec}); (iii)~$K_4$ satisfies \code{IsPlanar} (\code{K4\_isPlanar}) via an explicit genus-$0$ rotation system, violates \code{IsOuterplanar} (\code{K4\_not\_isOuterplanar}), and therefore forces both parts $A, B$ to be nonempty (\code{K4\_both\_parts\_nonempty}); (iv)~both Kuratowski obstructions $K_5$ (\code{not\_isPlanar\_K5}) and $K_{3,3}$ (\code{K33\_not\_isPlanar}) are rejected by \code{IsPlanar}; and (v)~\code{IsPlanar} is invariant under vertex embeddings and isolated vertices (\code{isPlanar\_map\_iff}), is implied by \code{IsOuterplanar} (\code{isPlanar\_of\_isOuterplanar}), and accepts empty, small ($|V| \le 2$), edgeless, and disconnected graphs with pendant paths and isolated vertices (\code{mixed\_isPlanar}).
 
 \section{Chordal Outerplanar Graphs and the Algebraic Gluing Toolkit}
 \label{sec:cog}
@@ -471,6 +471,7 @@ The Lean~4 formalization was implemented using Google Antigravity running Gemini
 'OuterplanarPartition.property_13' depends on axioms: [propext, Classical.choice, Quot.sound]
 'OuterplanarPartition.property_14' depends on axioms: [propext, Classical.choice, Quot.sound]
 \end{lstlisting}
+In addition, the standalone audit script \code{scripts/audit\_check.lean} sweeps all 5{,}631 kernel constants across the 19 imported \code{OuterplanarPartition} modules, confirming zero custom \code{axiom}, \code{opaque}, \code{partial}, \code{implemented\_by}, or \code{extern} declarations (only four standard compiler-generated well-founded recursion \code{.\_unsafe\_rec} stubs) and that the union of axioms over every library constant is strictly \code{\{propext, Classical.choice, Quot.sound\}}.
 
 \begin{table}[t]
 \centering
@@ -538,8 +539,7 @@ E.~S. Elmallah and C.~J. Colbourn.
 \newblock \emph{Congressus Numerantium}, 66:69--80, 1988.
 
 \bibitem{OpdPython}
-A.~C. Gallagher.
-\newblock \code{outerplanar\_partitioning}: Executable Python reference implementation and interactive visualizer for Gon\c{c}alves's outerplanar edge-partition proof.
+\code{outerplanar\_partitioning}: Executable Python reference implementation and interactive visualizer for Gon\c{c}alves's outerplanar edge-partition proof.
 \newblock \url{https://github.com/ghergalla/outerplanar_partitioning}, 2026.
 
 \bibitem{Goncalves2005}

@@ -10,7 +10,7 @@ theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
     ∃ A B : SimpleGraph V, Disjoint A B ∧ A ⊔ B = G ∧ IsOuterplanar A ∧ IsOuterplanar B
 ```
 
-- **Companion paper**: [`paper/main.tex`](paper/main.tex) and [`paper/main.pdf`](paper/main.pdf) (*A Formal Combinatorial Proof of Gonçalves's Outerthickness Theorem in Lean 4*, Andrew C. Gallagher) — `paper/main.tex` is a single self-contained LaTeX file (with inline TikZ diagrams and embedded bibliography) ready for direct arXiv upload.
+- **Companion paper**: [`paper/main.tex`](paper/main.tex) and [`paper/main.pdf`](paper/main.pdf) (*A Formal Combinatorial Proof of Gonçalves's Outerthickness Theorem in Lean 4*) — `paper/main.tex` is a single self-contained LaTeX file (with inline TikZ diagrams and embedded bibliography) ready for direct arXiv upload.
 - **Executable Python reference & interactive visualizer**: [ghergalla/outerplanar_partitioning](https://github.com/ghergalla/outerplanar_partitioning)
 
 ---
@@ -29,6 +29,10 @@ theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
   'OuterplanarPartition.property_13' depends on axioms: [propext, Classical.choice, Quot.sound]
   'OuterplanarPartition.property_14' depends on axioms: [propext, Classical.choice, Quot.sound]
   ```
+- **Standalone external audit** (`lake env lean scripts/audit_check.lean`):
+  - Restates the theorem directly in terms of `edgeSet` disjoint union and pointwise adjacency (`edge_partition_restated`, `edge_partition_pointwise`) and checks `Crosses` against an independent arc specification (`crosses_spec`, `crosses_shared_endpoint`).
+  - Proves concrete non-vacuity and obstruction checks: $K_4$ is planar (`K4_isPlanar`), not outerplanar (`K4_not_isOuterplanar`), and requires both parts to be nonempty (`K4_both_parts_nonempty`); both Kuratowski obstructions $K_5$ (`K5_not_isPlanar`) and $K_{3,3}$ (`K33_not_isPlanar`) are rejected by `IsPlanar`; `IsPlanar` is invariant under vertex embeddings / isolated vertices (`isPlanar_map_iff`), implied by `IsOuterplanar` (`isPlanar_of_isOuterplanar`), and holds on `Fin 0`, `Fin 1`, `Fin 2`, `⊥`, and disconnected mixed graphs (`mixed_isPlanar`).
+  - Sweeps every constant across all 19 imported `OuterplanarPartition` modules (5,631 kernel constants): 0 custom axioms / `opaque` / `partial` / `implemented_by` / `extern` declarations (only Lean's 4 auto-generated well-founded codegen `._unsafe_rec` stubs), and the union of axioms across every library constant is strictly `[Quot.sound, Classical.choice, propext]`.
 
 ---
 
@@ -54,6 +58,9 @@ lake build
 
 # 2. Verify only standard Lean axioms are used
 lake env lean scripts/check_axioms.lean
+
+# 3. Run the standalone specification, K4/K5/K3,3, and environment-wide audit
+lake env lean scripts/audit_check.lean
 ```
 
 ---
