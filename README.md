@@ -10,7 +10,8 @@ theorem planar_outerthickness_le_two (G : SimpleGraph V) (hG : IsPlanar G) :
     ∃ A B : SimpleGraph V, Disjoint A B ∧ A ⊔ B = G ∧ IsOuterplanar A ∧ IsOuterplanar B
 ```
 
-- **Companion paper**: [`paper/main.tex`](paper/main.tex) and [`paper/main.pdf`](paper/main.pdf) (*A Formal Combinatorial Proof of Gonçalves's Outerthickness Theorem in Lean 4*) — `paper/main.tex` is a single self-contained LaTeX file (with inline TikZ diagrams and embedded bibliography) ready for direct arXiv upload.
+- **Companion formalization paper**: [`paper/main.tex`](paper/main.tex) and [`paper/main.pdf`](paper/main.pdf) (*A Formal Combinatorial Proof of Gonçalves's Outerthickness Theorem in Lean 4*) — `paper/main.tex` is a single self-contained LaTeX file (with inline TikZ diagrams and embedded bibliography) ready for direct arXiv upload.
+- **Streamlined human-readable proof**: [`paper/human_proof.tex`](paper/human_proof.tex) and [`paper/human_proof.pdf`](paper/human_proof.pdf) (*Every Planar Graph Splits into Two Outerplanar Graphs: A Streamlined, Self-Contained Proof*) — a standalone, color-illustrated mathematical exposition that omits the unnecessary $4$-connected Hamiltonian / $S$-free machinery, develops a five-rule algebraic COG gluing calculus upfront, and maps one-to-one to the Lean 4 theorems.
 - **Executable Python reference & interactive visualizer**: [ghergalla/outerplanar_partitioning](https://github.com/ghergalla/outerplanar_partitioning)
 
 ---

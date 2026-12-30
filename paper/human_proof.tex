@@ -1,0 +1,896 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+
+\definecolor{blueA}{RGB}{24,90,188}
+\definecolor{redB}{RGB}{198,40,40}
+\definecolor{ink}{RGB}{35,42,52}
+\definecolor{softbg}{RGB}{247,249,252}
+\definecolor{softborder}{RGB}{205,214,226}
+\definecolor{fgray}{RGB}{110,118,129}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blueA,
+  citecolor=blueA,
+  urlcolor=blueA
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{{\ttfamily\small\def\_{\textunderscore\allowbreak}#1}}
+\newcommand{\blueA}{\textcolor{blueA}{\mathbf{A}}}
+\newcommand{\redB}{\textcolor{redB}{\mathbf{B}}}
+\emergencystretch=1.5em
+
+\newenvironment{intuition}[1][Intuition]{%
+  \par\medskip\noindent
+  \begin{tikzpicture}
+    \node[fill=softbg, draw=softborder, rounded corners=3pt, inner sep=8pt, text width=\dimexpr\linewidth-18pt\relax] \bgroup
+    \textbf{\textcolor{ink}{#1.}}\enspace
+}{%
+    \egroup;
+  \end{tikzpicture}
+  \par\medskip
+}
+
+\title{\textbf{Every Planar Graph Splits into Two Outerplanar Graphs:\\ A Streamlined, Self-Contained Proof}}
+\author{\vspace{-2ex}}
+\date{December 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained, human-readable proof of the Chartrand--Geller--Hedetniemi conjecture (1971), settled by Daniel Gon\c{c}alves (STOC~2005): every finite simple planar graph can be edge-partitioned into two outerplanar subgraphs. Although no radically different proof strategy is currently known in the literature, the full argument can be made substantially shorter and clearer than Gon\c{c}alves's unpublished $45$-page 2008 manuscript by (i)~omitting the stronger $4$-connected Hamiltonian and $S$-free machinery unnecessary for outerthickness~$\le 2$, (ii)~developing upfront a five-rule algebraic gluing calculus for chordal outerplanar graphs (COGs), and (iii)~factoring three reusable fan-peeling gadgets so that all 11 inductive cases reduce to short, visual constructions. Every lemma and case in this exposition corresponds one-to-one to the machine-verified Lean~4 formalization in this repository, and all three localized prose typos in the 2008 preprint are corrected inline.
+\end{abstract}
+
+\tableofcontents
+\medskip
+
+% ============================================================================
+\section{Overview: Why the Theorem Is Subtle, and the Four Big Ideas}
+\label{sec:overview}
+% ============================================================================
+
+A finite simple graph $G = (V, E)$ is \emph{outerplanar} if it can be drawn in the plane without edge crossings so that every vertex lies on the boundary of the unbounded face---equivalently, if its vertices can be placed on a circle so that all edges drawn as straight chords are pairwise non-crossing. The \emph{outerthickness} $\theta_o(G)$ is the smallest number of outerplanar subgraphs whose edge sets partition~$E$.
+
+\begin{theorem}[Chartrand--Geller--Hedetniemi Conjecture; Gon\c{c}alves, 2005]
+\label{thm:outerthickness}
+Every finite simple planar graph $G = (V, E)$ admits an edge bipartition $E = A \sqcup B$ such that both $(V, A)$ and $(V, B)$ are outerplanar.
+\end{theorem}
+
+The bound is best possible: $K_4$ is planar but not outerplanar, so $\theta_o(K_4) = 2$.
+
+\paragraph{Why naive inductions fail.}
+At first glance, Theorem~\ref{thm:outerthickness} looks as though it ought to fall to a two-page induction (for example, deleting a vertex of degree~$\le 5$, or taking a breadth-first layering of a plane embedding). Three obstructions explain why the conjecture stood open for 34~years and defeated several earlier attempts:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \emph{Embeddings cannot be preserved.} Kedlaya~(1996) constructed planar graphs that admit \emph{no} edge bipartition into two outerplanar subgraphs in which either part retains an outerplanar embedding inside the given plane drawing. Any valid proof must therefore allow the cyclic vertex orderings of $A$ and $B$ to rearrange globally relative to the plane drawing of~$G$.
+  \item \emph{Outerplanar graphs do not glue cleanly.} Gluing two outerplanar graphs along a shared vertex ($1$-sum) always stays outerplanar, and gluing along a shared edge ($2$-sum) stays outerplanar only if that edge lies on the outer face of both pieces. Worse, gluing two arbitrary outerplanar graphs along a shared path of length~$\ge 2$ can immediately create a $K_{2,3}$ minor unless the shared path consists of cut-edges (bridges).
+  \item \emph{Vertex deletion breaks global structure.} Deleting a degree-$5$ vertex from a triangulation and re-triangulating gives no control over where its $5$ neighbors sit in the independent cyclic orderings of $A$ and $B$.
+\end{enumerate}
+
+\paragraph{The four big ideas.}
+To overcome all three obstructions simultaneously, the proof strengthens the theorem in four carefully engineered ways:
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Tighten outerplanar to \emph{chordal} outerplanar (COGs).} Adding chordality (every cycle of length $\ge 4$ has a chord) turns outerplanarity into an algebraic toolkit with five clean closure rules: $1$-sums, $2$-sums along a \emph{side}, gluing along a path of \emph{bridges}, bridge/vertex deletion, and triangle-fan capping (Section~\ref{sec:cog-calculus}). Throughout this exposition, we color the two COGs \textcolor{blueA}{\textbf{blue ($A$)}} and \textcolor{redB}{\textbf{red ($B$)}}.
+  \item \textbf{Stellate every inner face with a ``socket'' $f$-vertex.} Given a planar triangulation~$T$, insert an auxiliary vertex $v_f$ inside each inner triangular face~$f$ and join $v_f$ to its three corners, forming the \emph{stellation}~$T^*$. Insisting that every $f$-vertex is \emph{extendable} (two edges of one color meeting a triangle edge of that color, and one edge of the other color) turns every separating $3$-cycle into a plug-and-play socket: we unplug the $f$-vertex from the exterior and plug in the interior solution (Section~\ref{sec:socket}). This cleanly reduces arbitrary triangulations to $4$-connected near-triangulations ($W$-triangulations).
+  \item \textbf{Use a two-state boundary contract on $W$-triangulations.} A $W$-triangulation with its outer cycle split into three chordless paths ($a$-path, $b$-path, $c$-path) is handled by a mutual strong induction between two boundary contracts: \emph{State~I} (a clean $3$-boundary) and \emph{State~II} (mid-peel along a shortest interior ``adjacent path'' $(d_1,\dots,d_s,a_1)$). Unlike Gon\c{c}alves's $45$-page manuscript, we drop the $S$-free and Hamiltonian invariants completely, keeping only the minimal boundary contract needed for Theorem~\ref{thm:outerthickness}.
+  \item \textbf{Factor out three fan-and-hinge gadgets.} Isolating two-component gluing, bridge-side hinge gluing, and capped triangle fans upfront reduces all $11$ inductive cases to short, transparent geometric steps (Sections~\ref{sec:state1} and~\ref{sec:state2}).
+\end{enumerate}
+
+\begin{remark}[Relationship to the Lean~4 formalization]
+Rather than risking an unverified shortcut in a problem area notorious for subtle case bugs, this exposition follows the exact streamlined proof architecture verified in Lean~4 in this repository. Section~\ref{sec:lean-map} gives a complete dictionary mapping every lemma and case below to its machine-checked Lean theorem.
+\end{remark}
+
+% ============================================================================
+\section{The Algebraic Gluing Calculus for Chordal Outerplanar Graphs}
+\label{sec:cog-calculus}
+% ============================================================================
+
+In this section we develop the small algebraic toolkit that drives the entire proof. Everything rests on the purely combinatorial cyclic-ordering characterization of outerplanarity.
+
+\begin{definition}[Outerplanar graphs, COGs, bridges, and sides]
+Let $G = (V, E)$ be a finite simple graph.
+\begin{itemize}[leftmargin=1.6em]
+  \item Two pairs $\{a, b\}$ and $\{c, d\}$ of integers \emph{cross} if their endpoints strictly alternate: $\min(a,b) < \min(c,d) < \max(a,b) < \max(c,d)$ or vice versa. Notice that pairs sharing an endpoint never cross.
+  \item $G$ is \emph{outerplanar} if there exists an injection $\pi : V \hookrightarrow \mathbb{N}$ such that no two edges $uv, xy \in E$ cross under~$\pi$. (Viewing $\pi(V)$ on a circle in increasing order, all edges are pairwise non-crossing chords.)
+  \item $G$ is \emph{chordal} if every cycle of length $\ge 4$ has a chord (an edge joining two non-consecutive cycle vertices).
+  \item $G$ is a \emph{chordal outerplanar graph} (\emph{COG}) if $G$ is both outerplanar and chordal.
+  \item An edge $uv \in E$ is a \emph{COG bridge} (or simply \emph{bridge}) if $u$ and $v$ have \emph{no} common neighbor in~$G$.
+  \item An edge $uv \in E$ is a \emph{side} of $G$ if $u$ and $v$ have \emph{at most one} common neighbor in~$G$.
+\end{itemize}
+\end{definition}
+
+Why do these two local edge predicates capture global structure in a COG?
+
+\begin{lemma}[Local-to-global dictionary for COGs]
+\label{lem:local-global}
+Let $G$ be a COG and $uv \in E(G)$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item $uv$ is a COG bridge (zero common neighbors) if and only if $uv$ is a graph-theoretic cut-edge (deleting $uv$ disconnects $u$ from~$v$).
+  \item $u$ and $v$ have at most two common neighbors in~$G$.
+  \item If $uv$ is a side of $G$ (at most one common neighbor), then $G$ admits a non-crossing cyclic ordering $\pi$ in which $u$ and $v$ are \emph{cyclically consecutive} (adjacent along the circle, i.e., $\pi(u)$ is minimal and $\pi(v)$ is maximal).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) If $uv$ is not a cut-edge, let $P$ be a shortest $u$--$v$ path in $G - uv$; then $P \cup \{uv\}$ is a cycle of length $\ge 3$. Since $P$ is shortest, this cycle is chordless, so chordality forces length~$3$: its third vertex is a common neighbor of $u$ and~$v$. Conversely, a common neighbor gives a $u$--$v$ path avoiding~$uv$.
+
+(2) In any non-crossing cyclic ordering $\pi$ of $G$, the chord $uv$ splits the circle into two open arcs. If $u,v$ had two common neighbors $w_1, w_2$ in the \emph{same} open arc, say ordered $u < w_1 < w_2 < v$, then the edges $u w_2$ and $w_1 v$ would cross! Hence each of the two open arcs contains at most one common neighbor of $u$ and~$v$, giving at most two in total.
+
+(3) Fix a non-crossing cyclic ordering $\pi$ of $G$. By cyclic rotation, assume $\pi(u) = 0$. The chord $uv$ splits the remaining vertices into the open ``left'' arc $L = \{x : 0 < \pi(x) < \pi(v)\}$ and the open ``right'' arc $R = \{x : \pi(x) > \pi(v)\}$, with no edge crossing between $L$ and~$R$. If $L = \emptyset$ or $R = \emptyset$, then $u$ and $v$ are already cyclically consecutive. Otherwise, if both $L$ and $R$ had vertices reachable from both $u$ and $v$ inside $G[L \cup \{u,v\}]$ and $G[R \cup \{u,v\}]$ respectively, chordality would yield a common neighbor of $u$ and $v$ inside~$L$ and another inside~$R$, contradicting that $uv$ is a side! Therefore, in one of the two arcs---say~$L$---every connected component of $G[L]$ attaches to at most one of $\{u, v\}$ (and by non-crossing, no component attaching to $u$ lies past one attaching to~$v$). Moving every $u$-attached component of $L$ past $v$ (into $R$ right beside~$u$) and every $v$-attached component right beside~$v$ (in reversed order inside~$R$) preserves non-crossing and empties~$L$, making $u$ and $v$ cyclically consecutive.
+\end{proof}
+
+We write $G_1 \cup G_2$ for the graph on $V(G_1) \cup V(G_2)$ with edge set $E(G_1) \cup E(G_2)$. We also say a graph $H$ on vertex set $S$ has a \emph{two-component split separating $x$ and $y$} (written $\mathrm{Split}(H; x, y)$) if $H$ has exactly two connected components on~$S$, one containing $x$ and the other containing~$y$.
+
+\begin{lemma}[The Five COG Closure Rules]
+\label{lem:cog-rules}
+Let $G_1, G_2$ be COGs on vertex sets $S_1, S_2$.
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{($1$-Sum)} If $S_1 \cap S_2 \subseteq \{v\}$, then $G_1 \cup G_2$ is a COG, and every side (resp.\ bridge) of $G_1$ or $G_2$ remains a side (resp.\ bridge) of $G_1 \cup G_2$.
+  \item \textbf{($2$-Sum along a Side)} If $S_1 \cap S_2 = \{u, v\}$ and $uv$ is a side of \emph{both} $G_1$ and $G_2$, then $G_1 \cup G_2$ is a COG. Every side (resp.\ bridge) of $G_1$ or $G_2$ other than $uv$ remains a side (resp.\ bridge); and $uv$ itself remains a side if $uv$ is a bridge in at least one of $G_1, G_2$, and remains a bridge if it is a bridge in both.
+  \item \textbf{(Gluing along a Bridge Path)} If $S_1 \cap S_2 = V(P)$ where $P = (v_0, v_1, \dots, v_k)$ is a simple path such that every edge $v_i v_{i+1}$ is a \emph{bridge} of $G_1$ and is present in $G_2$ (and $G_1[V(P)] = P$), then $G_1 \cup G_2$ is a COG. Moreover, every side (resp.\ bridge) of $G_2$ remains a side (resp.\ bridge) of $G_1 \cup G_2$, and every side (resp.\ bridge) of $G_1$ outside $E(P)$ remains a side (resp.\ bridge).
+  \item \textbf{(Bridge and Vertex Deletion)} Deleting any set of bridges or any vertex $x$ from a COG $G$ yields a COG. If $x$ is a common neighbor of $uv \in E(G)$, then deleting $x$ makes $uv$ a side of $G - x$; if $uv$ was already a side, deleting $x$ makes $uv$ a bridge of $G - x$. If the neighbors of $x$ form a clique (i.e., $x$ is \emph{simplicial}, such as degree~$1$ or a degree-$2$ triangle cap), then deleting $x$ preserves connectivity and two-component splits on $V(G) \setminus \{x\}$.
+  \item \textbf{(Derived Gluing Gadgets)}
+  \begin{enumerate}[label=(\alph*), leftmargin=1.5em]
+    \item \emph{Two-Component Gluing:} If $S_1 \cap S_2 = \{u, v\}$ and $\mathrm{Split}(G_2; u, v)$ holds, then $G_1 \cup G_2$ is a COG preserving all sides and bridges of $G_1$ and $G_2$; if $G_1$ is connected (resp.\ $\mathrm{Split}(G_1; x, y)$), then $G_1 \cup G_2$ is connected (resp.\ $\mathrm{Split}(G_1 \cup G_2; x, y)$).
+    \item \emph{Bridge-Side Hinge Gluing:} Suppose $G_1, G_2$ are connected COGs with $S_1 \cap S_2 = \{u, v, w\}$ ($u, v, w$ distinct) such that $uv$ is a bridge of $G_1$, $vw$ is a side of both $G_1$ and $G_2$, and $uv \in E(G_2)$. Then $G_1 \cup G_2$ is a connected COG preserving every side and bridge of $G_1$ (other than $uv, vw$) and every side and bridge of $G_2$ (other than $vw$).
+  \end{enumerate}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Cyclically shift non-crossing orderings of $G_1$ and $G_2$ so $v$ is placed at~$0$ in both, and concatenate $S_1 \setminus \{v\}$ followed by $S_2 \setminus \{v\}$ after~$v$. No edges cross between $S_1$ and $S_2$, and every cycle lies wholly in $G_1$ or $G_2$, so chordality and all common-neighbor counts are preserved.
+
+(2) By Lemma~\ref{lem:local-global}(3), choose non-crossing orderings $\pi_1$ of $G_1$ and $\pi_2$ of $G_2$ in which $u$ is first and $v$ is last. Reverse $\pi_2$ so $v$ is first and $u$ is last, then splice $\pi_1$ and $\pi_2^{\mathrm{rev}}$ along the shared endpoints $u, v$: $(u, \text{interior of } S_1, v, \text{interior of } S_2)$. Edges of $G_1$ and $G_2$ lie on opposite sides of the chord $uv$, so no two cross. Any cycle of length $\ge 4$ visiting both $S_1 \setminus \{u,v\}$ and $S_2 \setminus \{u,v\}$ must pass through both $u$ and $v$, so $uv$ is a chord of it. Common neighbors of any edge other than $uv$ cannot cross the separator $\{u,v\}$; for $uv$ itself, its common neighbors are the disjoint union of its common neighbors in $G_1$ and~$G_2$.
+
+(3) Induct on the path length $k = |E(P)|$. For $k = 0$, this is Rule~(1). For $k \ge 1$, the first edge $v_0 v_1$ is a bridge (cut-edge) of $G_1$ by Lemma~\ref{lem:local-global}(1). Deleting $v_0 v_1$ splits $G_1$ into two disjoint COGs: $G_1^-$ containing $v_0$ and $G_1^+$ containing $\{v_1,\dots,v_k\}$. By induction, $G_1^+ \cup G_2$ is a COG intersecting $G_1^-$ only at $v_0$ (since $v_0 v_1$ is already in $G_2$, adding $G_1^-$ back restores $G_1 \cup G_2$). Applying Rule~(1) at $v_0$ finishes the step! Since $G_1^-$ and $G_1^+$ never share vertices across $v_0 v_1$ and no chords of $P$ exist in $G_1$, no edge of $G_2$ gains a new common neighbor.
+
+(4) Subgraphs of outerplanar graphs are outerplanar. Deleting a vertex preserves induced cycles (hence chordality). Deleting a bridge cannot destroy any chord of a cycle (a bridge belongs to no cycle). The common-neighbor counts drop by~$1$ upon deleting a common neighbor~$x$, and by Lemma~\ref{lem:local-global}(2) an edge has at most two common neighbors to begin with. If $N(x)$ is a clique, any walk passing through $y$--$x$--$z$ can shortcut directly via $yz$.
+
+(5a) Since $\mathrm{Split}(G_2; u, v)$ holds, $G_2 = G_2^{(u)} \sqcup G_2^{(v)}$ is the disjoint union of two connected COGs intersecting $S_1$ in $\{u\}$ and $\{v\}$ respectively. Apply Rule~(1) twice: first attach $G_2^{(u)}$ at~$u$, then attach $G_2^{(v)}$ at~$v$.
+
+(5b) Delete the bridge $uv$ from $G_1$ (Rule~4). By Lemma~\ref{lem:local-global}(1), $G_1 - uv$ splits into two disjoint connected COGs $G_1^{(u)}$ (containing $u$) and $G_1^{(v)}$ (containing $v$ and $w$, since $vw \in E(G_1 - uv)$). Now $G_1^{(v)} \cap G_2 = \{v, w\}$ with $vw$ a side in both, so $G_1^{(v)} \cup G_2$ is a connected COG by Rule~(2). Finally, $G_1^{(u)}$ meets $G_1^{(v)} \cup G_2$ only at $u$, so attaching $G_1^{(u)}$ at $u$ by Rule~(1) yields $G_1 \cup G_2$ (since $uv$ is already present in $G_2$!).
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.78, every node/.style={font=\footnotesize}]
+  % Panel 1: 1-Sum
+  \begin{scope}[xshift=0cm]
+    \draw[fill=blueA!8, draw=blueA!55, thick] (-0.9,0) ellipse (0.9 and 0.65);
+    \draw[fill=blueA!8, draw=blueA!55, thick] (0.9,0) ellipse (0.9 and 0.65);
+    \fill[ink] (0,0) circle (2.4pt) node[above=4pt] {$v$};
+    \node[blueA] at (-1.0,0) {$G_1$};
+    \node[blueA] at (1.0,0) {$G_2$};
+    \node[below=1.05cm] at (0,0) {\textbf{(1) $1$-Sum}};
+  \end{scope}
+
+  % Panel 2: 2-Sum along Side
+  \begin{scope}[xshift=4.3cm]
+    \draw[fill=blueA!8, draw=blueA!55, thick] (0,0.7) .. controls (-1.45,0.6) and (-1.45,-0.6) .. (0,-0.7);
+    \draw[fill=blueA!8, draw=blueA!55, thick] (0,0.7) .. controls (1.45,0.6) and (1.45,-0.6) .. (0,-0.7);
+    \draw[blueA, line width=1.8pt] (0,0.7) -- (0,-0.7);
+    \fill[ink] (0,0.7) circle (2.4pt) node[above=2pt] {$u$};
+    \fill[ink] (0,-0.7) circle (2.4pt) node[below=2pt] {$v$};
+    \node[blueA] at (-0.6,0) {$G_1$};
+    \node[blueA] at (0.6,0) {$G_2$};
+    \node[below=1.05cm] at (0,0) {\textbf{(2) $2$-Sum (Side)}};
+  \end{scope}
+
+  % Panel 3: Bridge-Side Hinge
+  \begin{scope}[xshift=9.2cm]
+    \draw[fill=blueA!8, draw=blueA!55, thick] (-1.2,0.5) ellipse (0.55 and 0.45);
+    \draw[fill=blueA!8, draw=blueA!55, thick] (0.55,-0.45) ellipse (0.85 and 0.45);
+    \draw[fill=blueA!16, draw=blueA!70, thick] (-0.7,0.5) -- (0.3,0.45) -- (1.15,-0.25) -- (0.1,-0.25) -- cycle;
+    \draw[blueA, dashed, line width=1.5pt] (-0.7,0.5) -- (0.1,-0.25);
+    \draw[blueA, line width=1.8pt] (0.1,-0.25) -- (1.15,-0.25);
+    \fill[ink] (-0.7,0.5) circle (2.4pt) node[above=2pt] {$u$};
+    \fill[ink] (0.1,-0.25) circle (2.4pt) node[below left=1pt] {$v$};
+    \fill[ink] (1.15,-0.25) circle (2.4pt) node[right=2pt] {$w$};
+    \node[blueA, font=\scriptsize] at (-1.3,0.5) {$G_1^{(u)}$};
+    \node[blueA, font=\scriptsize] at (0.6,-0.7) {$G_1^{(v)}$};
+    \node[blueA, font=\scriptsize] at (0.35,0.12) {$G_2$};
+    \node[below=1.05cm] at (-0.05,0) {\textbf{(5b) Hinge Gluing}};
+  \end{scope}
+
+  % Panel 4: Capped Fan
+  \begin{scope}[xshift=14.1cm]
+    \coordinate (H) at (0,-0.75);
+    \coordinate (E1) at (-1.15,0.3);
+    \coordinate (E2) at (-0.35,0.75);
+    \coordinate (E3) at (0.5,0.75);
+    \coordinate (E4) at (1.2,0.2);
+    \coordinate (F1) at (-0.42,0.18);
+    \coordinate (F2) at (0.07,0.32);
+    \coordinate (F3) at (0.58,0.14);
+    \draw[blueA, thick] (H)--(E1) (H)--(E2) (H)--(E3) (H)--(E4);
+    \draw[blueA, thick] (E1)--(E2)--(E3)--(E4);
+    \draw[blueA, thick] (E1)--(F1)--(E2) (E2)--(F2)--(E3) (H)--(F3)--(E4);
+    \draw[redB, thick] (H)--(F1) (H)--(F2) (E3)--(F3);
+    \foreach \p in {H,E1,E2,E3,E4}{\fill[ink] (\p) circle (2.2pt);}
+    \foreach \p in {F1,F2,F3}{\fill[fgray] (\p) circle (2pt);}
+    \node[below=1pt] at (H) {$h$};
+    \node[left=1pt, font=\scriptsize] at (E1) {$e_1$};
+    \node[above=1pt, font=\scriptsize] at (E2) {$e_2$};
+    \node[above=1pt, font=\scriptsize] at (E3) {$e_3$};
+    \node[right=1pt, font=\scriptsize] at (E4) {$e_4$};
+    \node[below=1.05cm] at (0,0) {\textbf{Capped Fan (Lem.~\ref{lem:fans})}};
+  \end{scope}
+\end{tikzpicture}
+\caption{The algebraic COG gluing toolkit. Thick solid edges denote \emph{sides}; dashed edges denote \emph{bridges}; gray dots are auxiliary $f$-vertices; blue = $A$, red = $B$.}
+\label{fig:cog-rules}
+\end{figure}
+
+Finally, we isolate the one recurring geometric construction used in Cases~1.4.2, 2.2.3, and~2.2.4: coloring a \emph{fan} of consecutive stellated triangles around a single hub vertex~$h$.
+
+\begin{lemma}[Capped Triangle Fans]
+\label{lem:fans}
+Let $h$ be a hub vertex joined to a chordless rim path $(e_1, e_2, \dots, e_m)$ ($m \ge 3$), forming $m-1$ triangular faces $T_k = (h, e_k, e_{k+1})$ with auxiliary $f$-vertices $f_k$ ($1 \le k \le m-1$). Consider two ways of bipartitioning the edges of this stellated fan into $(G_A, G_B)$:
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{(Spoke-Terminated Fan --- Case~1.4.2)} Put all spokes $h e_i$ ($1 \le i \le m$) and all rim edges $e_k e_{k+1}$ ($1 \le k \le m-1$) in $G_A$. For $1 \le k \le m-2$, cap each $f_k$ onto its rim edge ($e_k f_k, e_{k+1} f_k \in G_A$ and $h f_k \in G_B$). For the terminal face $T_{m-1}$, cap $f_{m-1}$ onto the spoke $h e_m$ ($h f_{m-1}, e_m f_{m-1} \in G_A$ and $e_{m-1} f_{m-1} \in G_B$). Then:
+  \begin{itemize}[leftmargin=1.4em]
+    \item Every $f_k$ is extendable.
+    \item $G_A$ is a connected COG in which $h e_1$ and the final rim edge $e_{m-1} e_m$ are \emph{sides} of $G_A$ (while $h e_m$ has common neighbors $e_{m-1}, f_{m-1}$, and each earlier rim edge $e_k e_{k+1}$ for $1 \le k \le m-2$ has common neighbors $h, f_k$).
+    \item $G_B$ is a COG with two nontrivial components: a star centered at $h$ with leaves $\{f_1,\dots,f_{m-2}\}$, and the single edge $e_{m-1} f_{m-1}$.
+  \end{itemize}
+  \item \textbf{(Split-Terminal Fan --- Cases~2.2.3 and~2.2.4)} Same as~(1), except move the final rim edge $e_{m-1} e_m$ from $G_A$ to $G_B$ (keeping all spokes $h e_i \in G_A$ and capping $f_{m-1}$ onto $h e_m$: $h f_{m-1}, e_m f_{m-1} \in G_A$ and $e_{m-1} f_{m-1}, e_{m-1} e_m \in G_B$). Then:
+  \begin{itemize}[leftmargin=1.4em]
+    \item Every $f_k$ is extendable.
+    \item $G_A$ is a connected COG in which both outer spokes $h e_1$ and $h e_m$ are \emph{sides} of $G_A$ ($h e_m$ is now a side because $e_{m-1} e_m \notin G_A$).
+    \item $G_B$ is a forest (hence a COG) whose nontrivial components are the star at $h$ (leaves $f_1,\dots,f_{m-2}$) and the $2$-edge star at $e_{m-1}$ (leaves $f_{m-1}, e_m$), in which $e_{m-1} e_m$ is a \emph{bridge} of $G_B$.
+  \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Induct on $m \ge 3$ using Rules~(1) and~(2) of Lemma~\ref{lem:cog-rules}. Start from the base triangle $(h, e_1, e_2)$ capped on $e_1 e_2$: two triangles sharing $e_1 e_2$ in $G_A$, which is a COG with $h e_1$ and $h e_2$ as sides (each having unique common neighbor $e_2$ or~$e_1$). For each step $k = 2, \dots, m-2$, glue the triangle $(h, e_k, e_{k+1})$ onto the current side $h e_k$ via a $2$-sum, then $2$-sum the cap triangle $(f_k, e_k, e_{k+1})$ along the new bridge $e_k e_{k+1}$; this makes $h e_{k+1}$ a new side while keeping $h e_1$ a side. Finally, for the terminal face $T_{m-1}$: in variant~(1), $2$-sum $(h, e_{m-1}, e_m)$ along side $h e_{m-1}$ (making $h e_m$ and $e_{m-1} e_m$ bridges) and then $2$-sum $(f_{m-1}, h, e_m)$ along $h e_m$ (leaving $e_{m-1} e_m$ a side with unique common neighbor~$h$); in variant~(2), $1$-sum the triangle $(f_{m-1}, h, e_m)$ at~$h$ (leaving $e_{m-1} e_m$ in $G_B$ and $h e_m$ a side with unique common neighbor~$f_{m-1}$). In both variants, $G_B$ is a vertex-disjoint union of stars, which is trivially a COG with the stated components and bridges.
+\end{proof}
+
+Notice why Rule~(3) (Bridge-Path Gluing) is essential here: in variant~(1), the interior rim edges $e_k e_{k+1}$ ($1 \le k \le m-2$) have \emph{two} common neighbors ($h$ and $f_k$) in $G_A$ and are therefore \emph{not} sides of $G_A$. When we later glue a recursive sub-triangulation $T_1$ onto the rim $(e_1, \dots, e_m)$, every rim edge is a \emph{bridge} of $A_1$, so Rule~(3) requires only that $e_k e_{k+1} \in E(A'')$---never that it be a side of $A''$.
+
+% ============================================================================
+\section{Stellations and the Socket Reduction for Separating 3-Cycles}
+\label{sec:socket}
+% ============================================================================
+
+A \emph{planar triangulation} $T$ is a finite simple $2$-connected plane graph in which every face (including a distinguished outer face $(a, b, c)$) is bounded by a $3$-cycle. Any finite simple planar graph $G$ on $|V| \ge 3$ vertices is a spanning subgraph of a planar triangulation $T$ (connect components inside shared faces, then repeatedly insert chords across faces of length $\ge 4$ without creating parallel edges). Since outerplanarity is hereditary under subgraphs (and trivial for $|V| \le 2$), proving Theorem~\ref{thm:outerthickness} for all planar triangulations $T$ proves it for all planar graphs.
+
+\begin{definition}[Extendable Stellation]
+Given a plane graph $W$ whose inner faces are all triangles, its \emph{stellation} $W^*$ is obtained by inserting one auxiliary vertex $v_f$ inside each inner face $f = (x, y, z)$ and adding the three edges $v_f x, v_f y, v_f z$. An edge bipartition $E(W^*) = A \sqcup B$ is \emph{extendable} if for every inner face $f = (x, y, z)$, the three edges incident to $v_f$ are split $(2, 1)$ between $A$ and $B$, and the two neighbors of $v_f$ joined to it by the majority color are themselves joined by an edge of that same color. That edge is called the \emph{support edge} of $v_f$.
+\end{definition}
+
+\begin{intuition}[Why stellate every face?]
+Each $f$-vertex $v_f$ is a degree-$3$ \emph{placeholder socket}. In one color (say blue~$A$) it is a degree-$2$ triangle cap glued onto its support edge $a'b'$; in the other color (red~$B$) it is a degree-$1$ leaf hanging off the opposite corner~$c'$. Because $v_f$ is simplicial in \emph{both} colors, deleting $v_f$ leaves both COGs intact and turns the support edge $a'b'$ into a guaranteed \emph{side} of $A$---opening an exact slot to plug in any interior triangulation!
+\end{intuition}
+
+A \emph{separating $3$-cycle} of a triangulation $T$ is a $3$-cycle $C$ that does not bound a face (so both its interior and exterior contain vertices). Splitting $T$ along $C$ produces two strictly smaller triangulations: $T_{\mathrm{ext}}$ (obtained by deleting everything strictly inside $C$, so $C$ becomes an inner face of $T_{\mathrm{ext}}$) and $T_{\mathrm{int}}$ (obtained by deleting everything strictly outside $C$, so $C$ becomes the outer face of $T_{\mathrm{int}}$).
+
+\begin{theorem}[The Socket Theorem / Separating $3$-Cycle Reduction]
+\label{thm:socket}
+Every planar triangulation $T$ with outer face $(a, b, c)$ admits an extendable edge bipartition $(A, B)$ of $T^*$ satisfying the \textbf{Triangulation Contract}:
+\begin{enumerate}[label=(\roman*), leftmargin=2em]
+  \item $A$ and $B$ are COGs;
+  \item $A$ is connected on $V(T^*)$, and $\mathrm{Split}(B; b, c)$ holds;
+  \item $ab$ is a \emph{side} of $A$, $bc$ is a \emph{bridge} of $A$, and $ca$ is a \emph{bridge} of $B$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof of Theorem~\ref{thm:socket} assuming Theorem~\ref{thm:two-state}]
+We induct strongly on $|E(T)|$. If $T$ has \emph{no} separating $3$-cycle, then $T$ is already a $W$-triangulation with $3$-boundary $(a,b)$--$(b,c)$--$(c,a)$, and State~I of Theorem~\ref{thm:two-state} immediately yields the Triangulation Contract.
+
+Otherwise, pick a separating $3$-cycle $C$ of $T$ and split $T$ into $T_{\mathrm{ext}}$ and $T_{\mathrm{int}}$, each with strictly fewer edges than~$T$. By induction, $T_{\mathrm{ext}}^*$ admits a partition $(A_e, B_e)$ satisfying the Triangulation Contract. Let $v$ be the $f$-vertex of the inner face $C$ in $T_{\mathrm{ext}}^*$. By extendability, $v$ has degree~$2$ in one color and degree~$1$ in the other; by symmetry between $A$ and $B$, assume $v$ has two blue neighbors $a', b'$ (with support edge $a'b' \in A_e$) and one red neighbor $c'$. (The case where $v$'s support edge lies in $B_e$ is identical with the roles of $A_i, B_i$ swapped below.)
+
+Reorient $T_{\mathrm{int}}$ so its outer face is labeled $(a', b', c')$ (reversing orientation if necessary; planarity and the definition of $T_{\mathrm{int}}$ are mirror-invariant). By induction, $T_{\mathrm{int}}^*$ admits a partition $(A_i, B_i)$ satisfying the Triangulation Contract for $(a', b', c')$:
+\begin{itemize}[leftmargin=1.6em]
+  \item $A_i$ is a connected COG, $a'b'$ is a side of $A_i$, and $b'c'$ is a bridge of $A_i$;
+  \item $B_i$ is a COG with $\mathrm{Split}(B_i; b', c')$, and $c'a'$ is a bridge of $B_i$.
+\end{itemize}
+Now perform the \emph{socket swap} (Figure~\ref{fig:socket}):
+\begin{enumerate}[leftmargin=1.8em]
+  \item \textbf{Unplug $v$ from $T_{\mathrm{ext}}^*$:} Let $A'_e = A_e - v$ and $B'_e = B_e - v$. Since $v$ is a degree-$2$ triangle cap in $A_e$ and a degree-$1$ leaf in $B_e$, Rule~(4) of Lemma~\ref{lem:cog-rules} guarantees that $A'_e$ is a connected COG in which $a'b'$ is now a \emph{side}, and $B'_e$ is a COG preserving $\mathrm{Split}(B'_e; b, c)$ and all outer-face sides/bridges.
+  \item \textbf{Trim the duplicate edges from $T_{\mathrm{int}}^*$:} Delete the bridge $b'c'$ from $A_i$ to get $A'_i = A_i - b'c'$, and delete the bridge $c'a'$ from $B_i$ to get $B'_i = B_i - c'a'$.\footnote{In Gon\c{c}alves's 2008 preprint (p.~40), the text misprints $A'_i = A_i \setminus \{a'b', b'c'\}$, which would drop the shared edge $a'b'$ needed for the $2$-sum; Figure~35 of that paper confirms that $a'b'$ is kept and $\{a'c', b'c'\}$ are dropped.} Notice $a'b'$ stays in $A'_i$ (it already matches $a'b' \in A'_e$!), while $b'c'$ and $c'a'$ remain colored exactly as in $T_{\mathrm{ext}}^*$.
+  \item \textbf{Plug $T_{\mathrm{int}}^*$ into $T_{\mathrm{ext}}^*$:} Set $A = A'_e \cup A'_i$ and $B = B'_e \cup B'_i$.
+\end{enumerate}
+Why are $A$ and $B$ valid COGs satisfying the Triangulation Contract?
+\begin{itemize}[leftmargin=1.6em]
+  \item \emph{In blue ($A$):} Deleting the bridge $b'c'$ splits the connected COG $A_i$ into two disjoint connected COGs: $A_i^{(a'b')}$ (containing the side $a'b'$) and $A_i^{(c')}$ (containing $c'$). Gluing $A_i^{(a'b')}$ onto $A'_e$ along the shared side $a'b'$ is a \textbf{$2$-sum along a side} (Rule~2), and gluing $A_i^{(c')}$ onto the result at $\{c'\}$ is a \textbf{$1$-sum} (Rule~1)! Thus $A$ is a connected COG.
+  \item \emph{In red ($B$):} Because $c'a'$ was a bridge of $B_i$ and $\mathrm{Split}(B_i; b', c')$ held, $a'$ lay in the $c'$-component of $B_i$ (via $c'a'$). Deleting $c'a'$ splits $B_i$ into \emph{three} disjoint connected COGs containing $a'$, $b'$, and $c'$ respectively! Each meets $B'_e$ in a single vertex, so $B = B'_e \cup B'_i$ is just three consecutive \textbf{$1$-sums} (Rule~1)! Thus $B$ is a COG preserving $\mathrm{Split}(B; b, c)$.
+\end{itemize}
+Finally, every edge of the outer face $(a,b,c)$ lies in $T_{\mathrm{ext}}^*$. Neither $bc$ (a bridge of $A_e$, having zero common neighbors in $A_e$) nor $ca$ (which lies in $B_e$, not $A_e$) can equal the support edge $a'b'$ of the interior face $C$ (which has common neighbor $v$ in $A_e$). If $a'b' = ab$, then $ab$ was a side of $A_e$ with common neighbor $v$, so deleting $v$ turns $ab$ into a \emph{bridge} of $A'_e$ (Rule~4), and the $2$-sum along side $a'b'$ of $A_i^{(a'b')}$ restores $ab$ as a \emph{side} of $A$ (Rule~2). Hence all outer-face side and bridge invariants survive untouched.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92, every node/.style={font=\small}]
+  % Left: T_ext* with socket v
+  \begin{scope}[xshift=0cm]
+    \coordinate (A) at (-1.5,-0.9);
+    \coordinate (B) at (1.5,-0.9);
+    \coordinate (C) at (0,1.4);
+    \coordinate (V) at (0,-0.05);
+    \draw[blueA, line width=1.8pt] (A) -- (B);
+    \draw[ink, thick] (B) -- (C) -- (A);
+    \draw[blueA, thick] (A) -- (V) -- (B);
+    \draw[redB, thick] (C) -- (V);
+    \foreach \p/\l/\pos in {A/$a'$/below left, B/$b'$/below right, C/$c'$/above}{\fill[ink] (\p) circle (2.4pt) node[\pos] {\l};}
+    \fill[fgray] (V) circle (2.8pt) node[right=3pt] {$v$};
+    \node[below=1.4cm] at (0,0) {\textbf{1. Socket $v$ in $T_{\mathrm{ext}}^*$}};
+  \end{scope}
+
+  \draw[-{Stealth[length=6pt]}, thick, fgray] (2.0,0.15) -- (3.1,0.15);
+
+  % Middle: T_int* trimmed
+  \begin{scope}[xshift=5.2cm]
+    \coordinate (A) at (-1.5,-0.9);
+    \coordinate (B) at (1.5,-0.9);
+    \coordinate (C) at (0,1.4);
+    \fill[blueA!10] (A) -- (B) -- (0,0.2) -- cycle;
+    \fill[blueA!10] (C) circle (0.45);
+    \draw[blueA, line width=1.8pt] (A) -- (B);
+    \draw[blueA, dotted, thick] (B) -- (C) node[pos=0.68, right=1pt, font=\scriptsize, fgray] {drop $b'c'$};
+    \draw[redB, dotted, thick] (C) -- (A) node[pos=0.32, left=1pt, font=\scriptsize, fgray] {drop $c'a'$};
+    \node[blueA, font=\scriptsize] at (0,-0.45) {$A_i^{(a'b')}$};
+    \node[blueA, font=\scriptsize] at (0,0.85) {$A_i^{(c')}$};
+    \foreach \p/\l/\pos in {A/$a'$/below left, B/$b'$/below right, C/$c'$/above}{\fill[ink] (\p) circle (2.4pt) node[\pos] {\l};}
+    \node[below=1.4cm] at (0,0) {\textbf{2. Trim bridges from $T_{\mathrm{int}}^*$}};
+  \end{scope}
+
+  \draw[-{Stealth[length=6pt]}, thick, fgray] (7.4,0.15) -- (8.5,0.15);
+
+  % Right: Plugged in
+  \begin{scope}[xshift=10.6cm]
+    \coordinate (A) at (-1.5,-0.9);
+    \coordinate (B) at (1.5,-0.9);
+    \coordinate (C) at (0,1.4);
+    \fill[blueA!12] (A) -- (B) -- (0,0.2) -- cycle;
+    \fill[blueA!12] (C) circle (0.42);
+    \draw[blueA, line width=1.8pt] (A) -- (B);
+    \draw[ink, thick] (B) -- (C) -- (A);
+    \node[blueA, font=\scriptsize] at (0,-0.45) {$2$-sum on $a'b'$};
+    \node[blueA, font=\scriptsize] at (0,0.82) {$1$-sum at $c'$};
+    \foreach \p/\l/\pos in {A/$a'$/below left, B/$b'$/below right, C/$c'$/above}{\fill[ink] (\p) circle (2.4pt) node[\pos] {\l};}
+    \node[below=1.4cm] at (0,0) {\textbf{3. Plugged into $T_{\mathrm{ext}}^* - v$}};
+  \end{scope}
+\end{tikzpicture}
+\caption{The Socket Theorem (Theorem~\ref{thm:socket}): unplugging the $f$-vertex $v$ turns $a'b'$ into a side of $A'_e$, dropping the bridges $b'c'$ and $c'a'$ splits $A_i$ into a $2$-sum + $1$-sum and splits $B_i$ into three $1$-sums.}
+\label{fig:socket}
+\end{figure}
+
+% ============================================================================
+\section{\texorpdfstring{$W$}{W}-Triangulations and the Two-State Boundary Contract}
+\label{sec:two-state}
+% ============================================================================
+
+With separating $3$-cycles eliminated, we work inside the clean world of $W$-triangulations.
+
+\begin{definition}[$W$-Triangulation and $3$-Boundary]
+A \emph{$W$-triangulation} $W$ is a finite $2$-connected simple plane graph whose every inner face is a triangle and which contains \emph{no} separating $3$-cycles. A \emph{$3$-boundary} of $W$ is a decomposition of its counterclockwise outer cycle into three nontrivial \emph{chordless} paths:
+\[
+  (a_1, \dots, a_p) \text{--} (b_1, \dots, b_q) \text{--} (c_1, \dots, c_r)
+\]
+with $p, q, r \ge 2$ and shared corners $a_p = b_1$, $b_q = c_1$, $c_r = a_1$.
+\end{definition}
+
+Note two immediate geometric consequences of having no separating $3$-cycles:
+\begin{itemize}[leftmargin=1.6em]
+  \item For any simple cycle $C$ of $W$, the subgraph of $W$ lying on and inside $C$ is again a $W$-triangulation (and has strictly fewer edges than $W$ whenever $C$ omits at least one edge of $W$).
+  \item Every $3$-cycle of $W$ bounds an inner face (or is the entire graph $K_3$).
+\end{itemize}
+
+\paragraph{The Adjacent Path and Peel Subgraphs.}
+Suppose $W$ has a $3$-boundary $(a_1,\dots,a_p)$--$(b_1,\dots,b_q)$--$(c_1,\dots,c_r)$ with \emph{no} chord $a_i b_j$ ($1 \le i < p,\; 1 < j \le q$) and \emph{no} chord $a_i c_j$ ($1 < i \le p,\; 1 < j < r$). Let $d_1$ be the unique inner common neighbor of $b_1 = a_p$ and $b_2$ (which exists because $b_1 b_2$ lies on a unique inner triangular face $(b_1, b_2, d_1)$). Define $V_a$ to be the set of all vertices of $W$ adjacent to at least one of $\{a_2, \dots, a_p\}$, excluding $\{a_2, \dots, a_p, b_2\}$.
+
+\begin{lemma}[Adjacent Path and Peel-Step Separation]
+\label{lem:adj-path}
+Under the no-chord hypothesis above:
+\begin{enumerate}[leftmargin=1.8em]
+  \item Both $a_1$ and $d_1$ lie in $V_a$, and the induced subgraph $W[V_a]$ is connected. Let $P_{\mathrm{adj}} = (d_1, d_2, \dots, d_s, a_1)$ ($s \ge 1$) be a \emph{shortest} path from $d_1$ to $a_1$ in $W[V_a]$. Then $P_{\mathrm{adj}}$ is chordless, and none of $d_1,\dots,d_s$ lies on the outer cycle of~$W$.
+  \item For any edge $d_x a_y \in E(W)$ ($1 \le x \le s$, $2 \le y \le p$), let $T_{d_x a_y}$ be the $W$-triangulation inside the counterclockwise cycle
+  \[
+    C_{x,y} = (a_1, d_s, \dots, d_x, a_y, \dots, a_p = b_1, b_2, \dots, b_q = c_1, c_2, \dots, c_{r-1}).
+  \]
+  If $d_x a_y \ne d_1 a_p$, let $d_z a_w \in E(T_{d_x a_y}) \setminus \{d_x a_y\}$ be the edge maximizing $z \in \{1,\dots,x\}$ first, and minimizing $w \in \{y,\dots,p\}$ second. Then such an edge always exists, and necessarily
+  \[
+    z \in \{x,\, x-1\} \qquad\text{and}\qquad w \ge y.
+  \]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since $a_1 a_2$ and $d_1 a_p$ are edges and $W$ has no chords $a_i b_j$ or $a_i c_j$, we have $a_1, d_1 \in V_a$ and $V_a$ is disjoint from $\{b_1,\dots,b_q,c_1,\dots,c_{r-1}\}$. Around each $a_i$ ($2 \le i \le p$), its neighbors in $V_a$ form a consecutive path in the planar rotation around $a_i$, and the inner face on $a_i a_{i+1}$ gives a common neighbor in $V_a$; hence $W[V_a]$ is connected. Taking a shortest path $(d_1,\dots,d_s,a_1)$ in $W[V_a]$ makes it automatically chordless.
+
+(2) First, every $d_k$ ($k < x$) lies strictly inside $T_{d_x a_y}$, and by definition of $V_a$ has a neighbor on $\{a_2,\dots,a_p\}$; by planarity across the barrier path $(a_1, d_s, \dots, d_x, a_y)$, any neighbor $a_w$ of $d_k$ inside $T_{d_x a_y}$ must satisfy $w \ge y$. If $x = 1$, then $y < p$ and the edge $d_1 a_p$ already has $z = 1 = x$ and $w = p > y$. If $x > 1$, the vertex $d_{x-1} \in V_a$ has some neighbor $a_w$ with $w \ge y$, so the maximum $z \le x$ with an edge $d_z a_w \ne d_x a_y$ in $T_{d_x a_y}$ is at least $x - 1$, i.e., $z \in \{x, x-1\}$.\footnote{Gon\c{c}alves's 2008 preprint (pp.~11 and~30) misprints ``$d_z = d_x$ or $d_z = d_{x+1}$'' before correctly using $z = x-1$ in the very next sentences and subcases.}
+\end{proof}
+
+We can now state the heart of the entire proof: the \textbf{Two-State Induction Theorem}.
+
+\begin{theorem}[The Two-State Induction Theorem --- Properties~13 and~14]
+\label{thm:two-state}
+For every $W$-triangulation $W$ (with $m = |E(W)|$ edges):
+\begin{description}[leftmargin=1.4em]
+  \item[\textbf{State I (Clean $3$-Boundary):}] For any $3$-boundary $(a_1,\dots,a_p)$--$(b_1,\dots,b_q)$--$(c_1,\dots,c_r)$ of $W$, the stellation $W^*$ admits an extendable edge bipartition $(A, B)$ such that:
+  \begin{enumerate}[label=(I.\arabic*), leftmargin=2.4em]
+    \item $A$ is a connected COG on $V(W^*)$, and $B$ is a COG with $\mathrm{Split}(B; b_1, b_q)$;
+    \item $a_1 a_2$ is a \emph{side} of $A$, and every edge $b_j b_{j+1}$ ($1 \le j < q$) is a \emph{bridge} of $A$;
+    \item every edge $a_i a_{i+1}$ ($2 \le i < p$) and every edge $c_k c_{k+1}$ ($1 \le k < r$) is a \emph{bridge} of $B$.
+  \end{enumerate}
+
+  \item[\textbf{State II (Mid-Peel along $d_x a_y$):}] Whenever $W$ has a $3$-boundary with no $a_i b_j$ or $a_i c_j$ chord and adjacent path $(d_1,\dots,d_s,a_1)$, for any edge $d_x a_y \in E(W)$ ($1 \le x \le s$, $2 \le y \le p$), the stellation $T_{d_x a_y}^*$ admits an extendable edge bipartition $(A, B)$ such that:
+  \begin{enumerate}[label=(II.\arabic*), leftmargin=2.6em]
+    \item $A$ is a connected COG on $V(T_{d_x a_y}^*)$, and $B$ is a COG with $\mathrm{Split}(B; b_1, b_q)$;
+    \item $a_1 d_s$, every edge $d_i d_{i+1}$ ($x \le i < s$), and every edge $b_j b_{j+1}$ ($1 \le j < q$) are \emph{bridges} of $A$;
+    \item $d_x a_y$ is a \emph{side} of $A$;
+    \item every edge $a_i a_{i+1}$ ($y \le i < p$) and every edge $c_k c_{k+1}$ ($1 \le k < r$) is a \emph{bridge} of $B$.
+  \end{enumerate}
+\end{description}
+\end{theorem}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92, every node/.style={font=\small}]
+  % Left: State I
+  \begin{scope}[xshift=0cm]
+    \coordinate (A1) at (-2.2, 0.2);
+    \coordinate (A2) at (-1.1, 1.35);
+    \coordinate (AP) at (1.5, 1.35);
+    \coordinate (BQ) at (2.1, -0.8);
+    \coordinate (Cmid) at (-0.2, -1.25);
+
+    \draw[blueA, line width=2.0pt] (A1) -- (A2) node[midway, above left, font=\scriptsize] {side ($A$)};
+    \draw[redB, dashed, line width=1.4pt] (A2) -- (AP) node[midway, above, font=\scriptsize] {$a$-bridges ($B$)};
+    \draw[blueA, dashed, line width=1.4pt] (AP) -- (BQ) node[midway, right, font=\scriptsize] {$b$-bridges ($A$)};
+    \draw[redB, dashed, line width=1.4pt] (BQ) -- (Cmid) -- (A1);
+    \node[redB, font=\scriptsize, below] at (0,-1.28) {$c$-bridges ($B$)};
+
+    \foreach \p/\l/\pos in {A1/$a_1=c_r$/left, A2/$a_2$/above, AP/$a_p=b_1$/above right, BQ/$b_q=c_1$/below right}{\fill[ink] (\p) circle (2.3pt) node[\pos] {\l};}
+    \node[ink] at (0,0.1) {$W^*$};
+    \node[below=1.85cm] at (0,0) {\textbf{State I (Clean $3$-Boundary)}};
+  \end{scope}
+
+  % Right: State II
+  \begin{scope}[xshift=8.2cm]
+    \coordinate (A1) at (-2.5, 0.2);
+    \coordinate (DS) at (-1.5, 0.8);
+    \coordinate (DX) at (-0.3, 0.9);
+    \coordinate (AY) at (0.5, 1.45);
+    \coordinate (AP) at (1.9, 1.35);
+    \coordinate (BQ) at (2.3, -0.8);
+    \coordinate (Cmid) at (0.0, -1.25);
+
+    \draw[blueA, dashed, line width=1.4pt] (A1) -- (DS) -- (DX);
+    \node[blueA, font=\scriptsize, above left] at (-1.4,0.85) {$d$-bridges ($A$)};
+    \draw[blueA, line width=2.0pt] (DX) -- (AY) node[midway, above left=-2pt, font=\scriptsize] {side ($A$)};
+    \draw[redB, dashed, line width=1.4pt] (AY) -- (AP) node[midway, above=3pt, font=\scriptsize] {$a$-bridges ($B$)};
+    \draw[blueA, dashed, line width=1.4pt] (AP) -- (BQ) node[midway, right, font=\scriptsize] {$b$-bridges ($A$)};
+    \draw[redB, dashed, line width=1.4pt] (BQ) -- (Cmid) -- (A1);
+    \node[redB, font=\scriptsize, below] at (0,-1.28) {$c$-bridges ($B$)};
+
+    % Ghost interior d_1..d_{x-1}
+    \coordinate (D1) at (0.9, 0.45);
+    \draw[fgray, dotted, thick] (DX) -- (D1) -- (AP);
+    \fill[fgray] (D1) circle (2pt) node[below=1pt, font=\scriptsize] {$d_1$};
+
+    \foreach \p/\l/\pos in {A1/$a_1$/left, DS/$d_s$/below right, DX/$d_x$/below, AY/$a_y$/above left, AP/$a_p=b_1$/above right, BQ/$b_q=c_1$/below right}{\fill[ink] (\p) circle (2.3pt) node[\pos] {\l};}
+    \node[ink] at (0.1,-0.3) {$T_{d_x a_y}^*$};
+    \node[below=1.85cm] at (0,0) {\textbf{State II (Mid-Peel along $d_x a_y$)}};
+  \end{scope}
+\end{tikzpicture}
+\caption{The Two-State Boundary Contract (Theorem~\ref{thm:two-state}). Solid thick edges are sides; dashed edges are bridges. In both states, blue~$A$ is connected and red~$B$ splits $b_1$ from $b_q$.}
+\label{fig:two-state}
+\end{figure}
+
+We prove States~I and~II simultaneously by strong induction on the number of edges~$m$ of the current $W$-triangulation ($W$ for State~I, $T_{d_x a_y}$ for State~II). Every recursive call strictly decreases~$m$. Table~\ref{tab:roadmap} summarizes all $11$ cases.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+\textbf{Case} & \textbf{Geometric Condition} & \textbf{Recursive Calls} & \textbf{Gluing Rules Used} \\
+\midrule
+Base ($K_3$) & $m = 3$ & None & Direct ($4$ blue, $2$ red) \\
+Case 1.1 & Chord $a_1 b_i$ ($1 < i < q$) & State~I ($\overline{T_1}$, swap), State~I ($T_2$) & 2-comp (blue), $2$-sum on $a_1 b_i$ (red) \\
+Case 1.2 & Chord $a_i b_j$ ($1 < i < p$, max $j$) & State~I ($T_1$), State~I ($\overline{T_2}$) & $2$-sum on $a_i b_j$ (blue), 2-comp (red) \\
+Case 1.3 & Chord $a_i c_j$ (max $i$, $1 < j < r$) & State~I ($T_1$), State~I ($T_2$) & $2$-sum on $a_i c_j$ (blue), 2-comp (red) \\
+Case 1.4.1 & No chord; $d_s a_y$ has $y = 2$ & State~II ($T_{d_s a_2}$) & Bridge-side hinge (blue), $1$-sum (red) \\
+Case 1.4.2 & No chord; $d_s a_y$ has $y > 2$ & State~II ($T_{d_s a_y}$), State~I ($\overline{T_1}$) & Fan~(1) + hinge + bridge-path gluing \\
+\midrule
+Case 2.1 & $d_x a_y = d_1 a_p$ & State~I ($T_1$ or $\overline{T_1}$, swap) & 2-comp (blue), $1$-sum (red) \\
+Case 2.2.1 & $z = x,\; w = y + 1$ & State~II ($T_{d_x a_{y+1}}$) & $1$-sum at $d_x$ (blue), $1$-sum at $a_{y+1}$ (red) \\
+Case 2.2.2 & $z = x - 1,\; w = y$ & State~II ($T_{d_{x-1} a_y}$) & Bridge-side hinge (blue), $1$-sum (red) \\
+Case 2.2.3 & $z = x,\; w > y + 1$ & State~II ($T_{d_x a_w}$), State~I ($T_1$, swap) & Fan~(2) + $2$-sum + bridge-path gluing \\
+Case 2.2.4 & $z = x - 1,\; w > y$ & State~II ($T_{d_{x-1} a_w}$), State~I ($T_1$, swap) & Double fan + hinge + bridge-path gluing \\
+\bottomrule
+\end{tabular}
+\caption{Complete roadmap of the 11 cases in Theorem~\ref{thm:two-state}. An overline ($\overline{T}$) denotes mirror reflection; ``swap'' denotes exchanging the roles of $A$ and $B$ on the recursive result.}
+\label{tab:roadmap}
+\end{table}
+
+% ============================================================================
+\section{Proof of State I: Base Case, Chord Splits, and Starting the Peel}
+\label{sec:state1}
+% ============================================================================
+
+Let $W$ be a $W$-triangulation with $3$-boundary $(a_1,\dots,a_p)$--$(b_1,\dots,b_q)$--$(c_1,\dots,c_r)$ and $m$ edges.
+
+\paragraph{Base Case ($m = 3$, so $W \cong K_3$).}
+Here $p = q = r = 2$, $W$ is the triangle $(a_1, b_1, c_1)$ with single $f$-vertex $v$. Set
+\[
+  A = \{a_1 b_1,\, b_1 c_1,\, v a_1,\, v b_1\}, \qquad B = \{c_1 a_1,\, v c_1\}.
+\]
+Clearly $v$ is extendable (support edge $a_1 b_1 \in A$), $A$ is a connected COG (a triangle plus a triangle cap on $a_1 b_1$ with $b_1 c_1$ a pendant bridge and $a_1 b_1$ a side), and $B$ is a $2$-edge path $a_1$--$c_1$--$v$ plus isolated vertex $b_1$, giving $\mathrm{Split}(B; b_1, c_1)$ with $c_1 a_1$ a bridge of~$B$.
+
+\medskip
+For $m > 3$, we test for chords between the $a$-path and the $b$- or $c$-paths in order of priority:
+
+\paragraph{Case 1.1: There is a chord $a_1 b_i$ with $1 < i < q$.}
+The chord $a_1 b_i$ splits $W$ into two strictly smaller $W$-triangulations sharing only $\{a_1, b_i\}$ (Figure~\ref{fig:chords}, left):
+\begin{itemize}[leftmargin=1.6em]
+  \item $\overline{T_1}$ (mirror-reflected) on the $c$-side of $a_1 b_i$, with $3$-boundary $(b_i, a_1)$--$(c_r,\dots,c_1)$--$(b_q,\dots,b_i)$ (chordless since $W$ has no $b$- or $c$-chords);
+  \item $T_2$ (same orientation) on the $a$-side of $a_1 b_i$, with $3$-boundary $(a_1,\dots,a_p)$--$(b_1,\dots,b_i)$--$(b_i, a_1)$.
+\end{itemize}
+Apply State~I inductively to $\overline{T_1}$ to get $(A_1, B_1)$ and to $T_2$ to get $(A_2, B_2)$. Now \emph{swap colors on $T_1$} and glue:
+\[
+  A = B_1 \cup A_2, \qquad B = A_1 \cup B_2.
+\]
+Check both colors along the shared pair $\{a_1, b_i\}$ (whose connecting chord $a_1 b_i$ lies in $A_1$ as a side and in $B_2$ as a bridge, hence in~$B$):
+\begin{itemize}[leftmargin=1.6em]
+  \item \emph{In blue ($A = B_1 \cup A_2$):} By State~I on $\overline{T_1}$, we have $\mathrm{Split}(B_1; c_r, c_1) = \mathrm{Split}(B_1; a_1, b_q)$, and every edge of $\overline{T_1}$'s $c$-path $(b_q,\dots,b_i)$ is a bridge of $B_1$; thus $b_i$ lies in the $b_q$-component of $B_1$, while $a_1 = c_r$ lies in the opposite component, giving $\mathrm{Split}(B_1; a_1, b_i)$. By \textbf{Two-Component Gluing} (Rule~5a) with $G_1 = A_2$ (connected) and $G_2 = B_1$, $A$ is a connected COG preserving every side and bridge of $B_1$ (the bridges $b_i \dots b_q$) and $A_2$ (the side $a_1 a_2$ and bridges $b_1 \dots b_i$).
+  \item \emph{In red ($B = A_1 \cup B_2$):} Here $A_1$ is connected with side $a_1 b_i$, while $B_2$ satisfies $\mathrm{Split}(B_2; b_1, b_i)$ and contains the bridge $a_1 b_i$. Hence $a_1$ and $b_i$ lie together in the $b_i$-component of $B_2$, disjoint from the $b_1$-component. Gluing $A_1$ onto that $b_i$-component along the shared edge $a_1 b_i$ (a side of $A_1$ and a bridge of $B_2$) is a \textbf{$2$-sum along a side} (Rule~2), leaving the $b_1$-component untouched. Since $b_q \in V(A_1)$ joins the $b_i$-component, $B$ is a COG with $\mathrm{Split}(B; b_1, b_q)$, preserving all $c$-bridges (from $A_1$'s $b$-path) and $a$-bridges (from $B_2$).
+\end{itemize}
+
+\paragraph{Case 1.2: No Case~1.1 chord, and there is a chord $a_i b_j$ ($1 < i < p,\; 1 < j \le q$).}
+Pick such a chord \emph{maximizing $j$}. It splits $W$ into two smaller $W$-triangulations sharing $\{a_i, b_j\}$ (Figure~\ref{fig:chords}, center):
+\begin{itemize}[leftmargin=1.6em]
+  \item $T_1$ (same orientation) with $3$-boundary $(a_1,\dots,a_i)$--$(a_i, b_j,\dots,b_q)$--$(c_1,\dots,c_r)$ (no chord $a_i b_k$ for $k > j$ by maximality of $j$);
+  \item $\overline{T_2}$ (mirror-reflected) with $3$-boundary $(a_i, b_j)$--$(b_j,\dots,b_1)$--$(a_p,\dots,a_i)$.
+\end{itemize}
+Apply State~I to $T_1$ and $\overline{T_2}$ to obtain $(A_1, B_1)$ and $(A_2, B_2)$, and combine \emph{without} swapping colors:
+\[
+  A = A_1 \cup A_2, \qquad B = B_1 \cup B_2.
+\]
+Here $a_i b_j$ is a bridge of $A_1$ (its first $b$-edge) and a side of $A_2$ (its $a$-edge), so $A = A_1 \cup A_2$ is a connected COG by a \textbf{$2$-sum along a side} (Rule~2). In red, $\overline{T_2}$ has $\mathrm{Split}(B_2; b_j, b_1)$ and its $c$-path $(a_p = b_1,\dots,a_i)$ lies in $B_2$, placing $a_i$ in the $b_1$-component of $B_2$ and hence giving $\mathrm{Split}(B_2; a_i, b_j)$. Meanwhile $B_1$ satisfies $\mathrm{Split}(B_1; a_i, b_q)$. By \textbf{Two-Component Gluing} (Rule~5a)---which holds regardless of which component of $B_1$ contains $b_j$---$B = B_1 \cup B_2$ is a COG with $\mathrm{Split}(B; a_i, b_q)$; since $b_1$ is connected to $a_i$ in $B_2$, this immediately gives $\mathrm{Split}(B; b_1, b_q)$, with all boundary sides and bridges preserved.
+
+\paragraph{Case 1.3: No Case~1.1--1.2 chord, and there is a chord $a_i c_j$ ($1 < i \le p,\; 1 < j < r$).}
+Pick such a chord \emph{maximizing $i$}. It splits $W$ into two smaller $W$-triangulations sharing $\{a_i, c_j\}$ (Figure~\ref{fig:chords}, right), \emph{both} keeping the same orientation:
+\begin{itemize}[leftmargin=1.6em]
+  \item $T_1$ with $3$-boundary $(a_1,\dots,a_i)$--$(a_i, c_j)$--$(c_j,\dots,c_r)$;
+  \item $T_2$ with $3$-boundary $(c_j, a_i,\dots,a_p)$--$(b_1,\dots,b_q)$--$(c_1,\dots,c_j)$ (no chord $c_j a_k$ for $k > i$ by maximality of~$i$!).
+\end{itemize}
+Apply State~I to $T_1$ and $T_2$ and set $A = A_1 \cup A_2$, $B = B_1 \cup B_2$. Again, $a_i c_j$ is a bridge of $A_1$ and a side of $A_2$, so $A$ is a connected COG by a \textbf{$2$-sum along a side} (Rule~2). In red, $\mathrm{Split}(B_1; a_i, c_j)$ holds directly by State~I on $T_1$, while $\mathrm{Split}(B_2; b_1, b_q)$ holds on $T_2$; hence \textbf{Two-Component Gluing} (Rule~5a) gives a COG $B$ with $\mathrm{Split}(B; b_1, b_q)$, preserving all boundary sides and bridges!
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.80, every node/.style={font=\footnotesize}]
+  % Case 1.1
+  \begin{scope}[xshift=0cm]
+    \coordinate (A1) at (-1.8,0.2);
+    \coordinate (AP) at (1.1,1.3);
+    \coordinate (BI) at (1.5,0.1);
+    \coordinate (BQ) at (1.3,-1.0);
+    \draw[blueA, line width=1.6pt] (A1) -- (-0.9,1.1);
+    \draw[redB, dashed, thick] (-0.9,1.1) -- (AP);
+    \draw[blueA, dashed, thick] (AP) -- (BI) -- (BQ);
+    \draw[redB, dashed, thick] (BQ) -- (-0.4,-1.1) -- (A1);
+    \draw[redB, line width=1.6pt] (A1) -- (BI);
+    \node[ink] at (0.1,-0.55) {$\overline{T_1}$ (swap)};
+    \node[ink] at (0.0,0.65) {$T_2$};
+    \foreach \p/\l/\pos in {A1/$a_1$/left, AP/$b_1$/above, BI/$b_i$/right, BQ/$b_q$/below}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \node[below=1.55cm] at (0,0) {\textbf{Case 1.1} ($a_1 b_i$)};
+  \end{scope}
+
+  % Case 1.2
+  \begin{scope}[xshift=5.6cm]
+    \coordinate (A1) at (-1.8,0.2);
+    \coordinate (AI) at (-0.2,1.3);
+    \coordinate (AP) at (1.3,1.2);
+    \coordinate (BJ) at (1.6,-0.1);
+    \coordinate (BQ) at (1.2,-1.0);
+    \draw[blueA, line width=1.6pt] (A1) -- (-1.1,1.0);
+    \draw[redB, dashed, thick] (-1.1,1.0) -- (AI) -- (AP);
+    \draw[blueA, dashed, thick] (AP) -- (BJ) -- (BQ);
+    \draw[redB, dashed, thick] (BQ) -- (-0.4,-1.1) -- (A1);
+    \draw[blueA, line width=1.6pt] (AI) -- (BJ);
+    \node[ink] at (-0.3,-0.25) {$T_1$};
+    \node[ink] at (1.02,0.82) {$\overline{T_2}$};
+    \foreach \p/\l/\pos in {A1/$a_1$/left, AI/$a_i$/above, AP/$b_1$/above right, BJ/$b_j$/right, BQ/$b_q$/below}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \node[below=1.55cm] at (0,0) {\textbf{Case 1.2} (max-$j$ $a_i b_j$)};
+  \end{scope}
+
+  % Case 1.3
+  \begin{scope}[xshift=11.2cm]
+    \coordinate (A1) at (-1.8,0.2);
+    \coordinate (AI) at (-0.2,1.3);
+    \coordinate (AP) at (1.3,1.2);
+    \coordinate (BQ) at (1.3,-1.0);
+    \coordinate (CJ) at (-0.4,-1.1);
+    \draw[blueA, line width=1.6pt] (A1) -- (-1.1,1.0);
+    \draw[redB, dashed, thick] (-1.1,1.0) -- (AI) -- (AP);
+    \draw[blueA, dashed, thick] (AP) -- (BQ);
+    \draw[redB, dashed, thick] (BQ) -- (CJ) -- (A1);
+    \draw[blueA, line width=1.6pt] (AI) -- (CJ);
+    \node[ink] at (-0.9,0.0) {$T_1$};
+    \node[ink] at (0.6,0.05) {$T_2$};
+    \foreach \p/\l/\pos in {A1/$a_1$/left, AI/$a_i$/above, AP/$b_1$/above right, BQ/$b_q$/below right, CJ/$c_j$/below}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \node[below=1.55cm] at (0,0) {\textbf{Case 1.3} (max-$i$ $a_i c_j$)};
+  \end{scope}
+\end{tikzpicture}
+\caption{The three chord-split cases of State~I. Every split glues one color by a $2$-sum along a side and the other by Two-Component Gluing.}
+\label{fig:chords}
+\end{figure}
+
+\paragraph{Case 1.4: No chord $a_i b_j$ or $a_i c_j$ exists.}
+By Lemma~\ref{lem:adj-path}(1), form the adjacent path $(d_1,\dots,d_s,a_1)$ in $W[V_a]$. Since $d_s \in V_a$, pick the \emph{minimum} $y \in \{2,\dots,p\}$ with $d_s a_y \in E(W)$. The peel subgraph $T_{d_s a_y}$ omits the edge $a_1 a_2$, so $|E(T_{d_s a_y})| < m$. Apply \textbf{State~II} inductively to $T_{d_s a_y}$ to obtain $(A', B')$, where $a_1 d_s$ is a \emph{bridge} of $A'$ and $d_s a_y$ is a \emph{side} of $A'$.
+
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Case 1.4.1 ($y = 2$).} Since $W$ has no separating $3$-cycles, $(a_1, a_2, d_s)$ bounds a single inner face with $f$-vertex $v$. Set
+  \[
+    G_A = \{a_1 a_2,\, a_2 d_s,\, d_s a_1,\, v a_1,\, v d_s\}, \qquad G_B = \{a_2 v\},
+  \]
+  and take $A = A' \cup G_A$, $B = B' \cup G_B$. Here $G_A$ is a $K_4 - a_2 v$ (two triangles sharing $a_1 d_s$), so $G_A$ is a connected COG with $a_1 a_2$ and $d_s a_2$ as \emph{sides} and $a_1 d_s \in G_A$. Since $a_1 d_s$ is a bridge of $A'$ and $d_s a_2$ is a side of both $A'$ and $G_A$, \textbf{Bridge-Side Hinge Gluing} (Rule~5b) with $(u,v,w) = (a_1, d_s, a_2)$ immediately proves that $A$ is a connected COG with $a_1 a_2$ as a side and all $b$-bridges preserved! Meanwhile $G_B$ is a single pendant edge at $a_2$, so $B = B' \cup G_B$ is a $1$-sum (Rule~1), preserving $\mathrm{Split}(B; b_1, b_q)$ and all $a$- and $c$-bridges.
+
+  \item \textbf{Case 1.4.2 ($y > 2$).} Sweep the neighbors of $d_s$ clockwise from $a_y$ to $a_1$ inside the region bounded by $(a_1,\dots,a_y,d_s)$, obtaining the rim path $(e_1,\dots,e_t)$ with $e_1 = a_y$, $e_t = a_1$, and $t \ge 3$ (Figure~\ref{fig:case142}). Notice that by minimality of $y$, none of $e_2,\dots,e_{t-1}$ lies on $\{a_2,\dots,a_{y-1}\}$; and because $W$ has no separating $3$-cycles, $(e_1,\dots,e_t)$ is chordless.
+
+  \emph{Step 1 (Attach the fan):} Color the $t-1$ triangles $(d_s, e_k, e_{k+1})$ around hub $h = d_s$ using \textbf{Lemma~\ref{lem:fans}(1)} (Spoke-Terminated Fan) to get $(G_A, G_B)$, and form $A'' = A' \cup G_A$, $B'' = B' \cup G_B$. Since $A' \cap G_A = \{a_1, d_s, a_y\}$ with bridge $a_1 d_s$ in $A'$ and side $d_s a_y$ in both, \textbf{Bridge-Side Hinge Gluing} (Rule~5b) with $(u,v,w) = (a_1, d_s, a_y)$ gives a connected COG $A''$. In red, $G_B$ consists of a star at $d_s$ (attached to $B'$ by a $1$-sum at~$d_s$) plus the disjoint single edge $e_{t-1} f_{t-1}$, which will attach to the pocket in Step~2.
+
+  \emph{Step 2 (Fill the pocket $T_1$):} The remaining pocket bounded by $(a_1, a_2, \dots, a_y, e_2, \dots, e_{t-1})$ omits $a_1 d_s$, so its mirror reflection $\overline{T_1}$ with $3$-boundary $(a_2, a_1)$--$(e_t,\dots,e_1)$--$(a_y,\dots,a_2)$ is a strictly smaller $W$-triangulation. Apply \textbf{State~I} to $\overline{T_1}$ to get $(A_1, B_1)$ and set
+  \[
+    A = A'' \cup A_1, \qquad B = B'' \cup B_1.
+  \]
+  In blue, $A''$ and $A_1$ intersect along the chordless rim path $(e_t,\dots,e_1)$, every edge of which is a \emph{bridge} of $A_1$ (its $b$-path) and lies in $A''$: \textbf{Bridge-Path Gluing} (Rule~3) makes $A$ a connected COG preserving $a_1 a_2$ as a side (from $A_1$) and all $b$-bridges (from $A'$)! In red, $B_1$ satisfies $\mathrm{Split}(B_1; a_1, a_y)$ and contains $e_{t-1}$ (which carries the single pendant edge $e_{t-1} f_{t-1}$ from $G_B$ by a $1$-sum!). Then $B_1 \cup \{e_{t-1} f_{t-1}\}$ still satisfies $\mathrm{Split}(\cdot; a_1, a_y)$, and meets $B' \cup \{\text{star at } d_s\}$ only at $\{a_1, a_y\}$---so \textbf{Two-Component Gluing} (Rule~5a) yields a COG $B$ with $\mathrm{Split}(B; b_1, b_q)$, preserving all $a$- and $c$-bridges!
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.18, every node/.style={font=\small}]
+  \coordinate (A1) at (-2.5, 0.2);
+  \coordinate (A2) at (-1.55, 1.55);
+  \coordinate (AY) at (0.95, 1.6);
+  \coordinate (DS) at (0.25, -0.85);
+  \coordinate (E2) at (0.15, 0.65);
+  \coordinate (E3) at (-1.15, 0.55);
+  \coordinate (F1) at (0.42, 0.45);
+  \coordinate (F2) at (-0.28, 0.12);
+  \coordinate (F3) at (-1.15, -0.02);
+
+  % Pocket shading
+  \fill[softbg] (A1) -- (A2) -- (AY) -- (E2) -- (E3) -- cycle;
+  \node[ink, font=\small] at (-0.5, 1.18) {$\overline{T_1}$ (State I)};
+
+  % Outer edges of pocket
+  \draw[blueA, line width=1.8pt] (A1) -- (A2);
+  \draw[redB, dashed, line width=1.4pt] (A2) -- (AY);
+  % Rim & spokes in blue
+  \draw[blueA, thick] (AY) -- (E2) -- (E3) -- (A1);
+  \draw[blueA, thick] (DS) -- (AY) (DS) -- (E2) (DS) -- (E3) (DS) -- (A1);
+  % Caps
+  \draw[blueA, thick] (AY) -- (F1) -- (E2) (E2) -- (F2) -- (E3) (DS) -- (F3) -- (A1);
+  % Red fan edges
+  \draw[redB, thick] (DS) -- (F1) (DS) -- (F2) (E3) -- (F3);
+
+  \foreach \p/\l/\pos in {A1/$a_1=e_t$/left, A2/$a_2$/above left, AY/$a_y=e_1$/above right, DS/$d_s$/below}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+  \fill[ink] (E2) circle (2.2pt) node[above left=0pt, font=\scriptsize] {$e_2$};
+  \fill[ink] (E3) circle (2.2pt) node[above left=0pt, font=\scriptsize] {$e_{t-1}$};
+  \foreach \p in {F1,F2,F3}{\fill[fgray] (\p) circle (1.9pt);}
+\end{tikzpicture}
+\caption{Case~1.4.2: a Spoke-Terminated Fan around $d_s$ bridges $T_{d_s a_y}^*$ via Bridge-Side Hinge Gluing, and the pocket $\overline{T_1}$ glues along the rim $(e_t,\dots,e_1)$ via Bridge-Path Gluing.}
+\label{fig:case142}
+\end{figure}
+
+% ============================================================================
+\section{Proof of State II: Advancing the Peel to Completion}
+\label{sec:state2}
+% ============================================================================
+
+Now let $T_{\mathrm{cur}} = T_{d_x a_y}$ be a mid-peel $W$-triangulation with $m$ edges, where $1 \le x \le s$ and $2 \le y \le p$.
+
+\paragraph{Case 2.1: Terminal peel step ($d_x a_y = d_1 a_p$).}
+Since $d_1$ is the inner common neighbor of $b_1 = a_p$ and $b_2$, the triangle $(d_1, b_1, b_2)$ bounds a single inner face with $f$-vertex $v$. Removing $b_1$ leaves the strictly smaller $W$-triangulation $T_1$ bounded by $(a_1, d_s, \dots, d_1, b_2, \dots, b_q = c_1, c_2, \dots, c_{r-1})$. We choose a chordless $3$-boundary for $T_1$:
+\begin{itemize}[leftmargin=1.6em]
+  \item If $T_{\mathrm{cur}}$ has \emph{no} chord $d_1 b_k$ ($2 < k \le q$), use $T_1$ with $3$-boundary $(d_1, b_2, \dots, b_q)$--$(c_1, \dots, c_r)$--$(a_1, d_s, \dots, d_1)$.
+  \item If $T_{\mathrm{cur}}$ \emph{does} have a chord $d_1 b_k$ ($2 < k \le q$), mirror-reflect to $\overline{T_1}$ with $3$-boundary $(b_2, d_1, d_2, \dots, d_s, a_1)$--$(c_r, \dots, c_1)$--$(b_q, \dots, b_2)$ (here $b_2$ has no chords to $d_2,\dots,d_s,a_1$ because $b_2 \notin V_a$ and $W$ has no $a_1 b_2$ chord, while $b_2 \dots b_q$ is chordless!).
+\end{itemize}
+In \emph{both} subcases, apply \textbf{State~I} to get $(A_1, B_1)$: crucially, $d_1 b_2$ is a \emph{side} of $A_1$, every $c$-edge is a \emph{bridge} of $A_1$, every $b_2 \dots b_q$ edge and every $a_1 d_s \dots d_1$ edge is a \emph{bridge} of $B_1$, and $\mathrm{Split}(B_1; c_1, c_r) = \mathrm{Split}(B_1; b_q, a_1)$ holds! (Moreover, since $a_1 d_s \dots d_1$ is in $B_1$ and $b_2 \dots b_q$ is in $B_1$, this means $\mathrm{Split}(B_1; d_1, b_2)$ also holds!)
+
+Now \emph{swap colors} and attach the corner triangle $(d_1, b_1, b_2)$:
+\[
+  G_A = \{d_1 b_1,\, b_1 b_2,\, v d_1,\, v b_1\}, \qquad G_B = \{d_1 b_2,\, v b_2\},
+\]
+\[
+  A = B_1 \cup G_A, \qquad B = A_1 \cup G_B.
+\]
+Look how effortlessly the rules verify both colors:
+\begin{itemize}[leftmargin=1.6em]
+  \item \emph{In blue ($A = B_1 \cup G_A$):} $G_A$ is a connected COG (triangle $d_1 b_1 v$ plus pendant bridge $b_1 b_2$, with $d_1 b_1$ a side), meeting $B_1$ at $\{d_1, b_2\}$. Since $\mathrm{Split}(B_1; d_1, b_2)$ holds, \textbf{Two-Component Gluing} (Rule~5a) with $G_1 = G_A$ and $G_2 = B_1$ shows $A$ is a connected COG in which $d_1 b_1$ is a side, $b_1 b_2$ and $b_2 \dots b_q$ are bridges, and $a_1 d_s \dots d_1$ are bridges!
+  \item \emph{In red ($B = A_1 \cup G_B$):} $G_B$ is the $2$-edge path $d_1$--$b_2$--$v$ (disjoint from $b_1$, which becomes an isolated vertex in $B$!). Attaching $v b_2$ to the connected COG $A_1$ at $b_2$ is a $1$-sum (Rule~1), and $d_1 b_2$ is already in $A_1$! Hence $B$ is a COG with $\mathrm{Split}(B; b_1, b_q)$ (one component is $\{b_1\}$, the other is $V(A_1) \cup \{v\}$ containing $b_q$), preserving all $c$-bridges!
+\end{itemize}
+
+\paragraph{Case 2.2: Interior peel step ($d_x a_y \ne d_1 a_p$).}
+By Lemma~\ref{lem:adj-path}(2), let $d_z a_w \in E(T_{\mathrm{cur}}) \setminus \{d_x a_y\}$ maximize $z$ first and minimize $w$ second; then $z \in \{x, x-1\}$ and $w \ge y$. Since $T_{d_z a_w}$ omits $d_x a_y$, it has strictly fewer edges than $T_{\mathrm{cur}}$. Apply \textbf{State~II} inductively to $T_{d_z a_w}$ to get $(A', B')$, where $d_z a_w$ is a side of $A'$ and (when $z = x - 1$) $d_x d_{x-1}$ is a bridge of $A'$. There are four clean subcases (Figure~\ref{fig:case22}):
+
+\begin{itemize}[leftmargin=1.6em]
+  \item \textbf{Case 2.2.1 ($z = x$ and $w = y + 1$).} The cycle $(d_x, a_y, a_w)$ bounds a single face with $f$-vertex $v$. Set
+  \[
+    G_A = \{d_x a_y,\, v d_x,\, v a_y\}, \qquad G_B = \{a_y a_w,\, v a_w\},
+  \]
+  and $A = A' \cup G_A$, $B = B' \cup G_B$. Because $d_x a_w \in A'$ already covers the third edge of the face, $G_A$ is a triangle $(v, d_x, a_y)$ meeting $A'$ only at $\{d_x\}$, so $A = A' \cup G_A$ is a single \textbf{$1$-sum} at $d_x$ (Rule~1), immediately making $d_x a_y$ a side of $A$ and preserving all $d$- and $b$-bridges. Meanwhile $G_B$ is the $2$-edge star centered at $a_w$ with leaves $a_y, v$, so $B = B' \cup G_B$ is also a single \textbf{$1$-sum} at $a_w$ (Rule~1), keeping $a_y a_w$ as a bridge of $B$ and preserving $\mathrm{Split}(B; b_1, b_q)$.
+
+  \item \textbf{Case 2.2.2 ($z = x - 1$ and $w = y$).} The cycle $(d_x, d_{x-1}, a_y)$ bounds a single face with $f$-vertex $v$. Set
+  \[
+    G_A = \{d_x d_{x-1},\, d_{x-1} a_y,\, d_x a_y,\, v d_x,\, v d_{x-1}\}, \qquad G_B = \{v a_y\},
+  \]
+  and $A = A' \cup G_A$, $B = B' \cup G_B$. Since $d_x d_{x-1}$ is a bridge of $A'$ and $d_{x-1} a_y$ is a side of both $A'$ and $G_A$, \textbf{Bridge-Side Hinge Gluing} (Rule~5b) with $(u,v,w) = (d_x, d_{x-1}, a_y)$ makes $A$ a connected COG with $d_x a_y$ a side and all remaining $d$-bridges ($d_i d_{i+1}$ for $i \ge x$) preserved. In red, $B = B' \cup \{v a_y\}$ is a single $1$-sum at $a_y$ (Rule~1).
+
+  \item \textbf{Case 2.2.3 ($z = x$ and $w > y + 1$).} Sweep the neighbors of $d_x$ clockwise from $a_w$ to $a_y$ inside $(d_x, a_y, \dots, a_w)$ to get $(e_1, \dots, e_{t+1})$ with $e_1 = a_w$, $e_{t+1} = a_y$, and $t \ge 2$ (none of $e_2,\dots,e_t$ lies on $\{a_{y+1},\dots,a_{w-1}\}$ by minimality of $w$).
+
+  \emph{Step 1 (Attach the fan):} Color the $t$ triangles $(d_x, e_k, e_{k+1})$ via \textbf{Lemma~\ref{lem:fans}(2)} (Split-Terminal Fan, hub $h = d_x$, rim $e_1,\dots,e_{t+1}$) to obtain $(G_A, G_B)$.\footnote{Gon\c{c}alves's 2008 preprint (p.~33) misprints $e_i e'_i \in G_A$ for $1 \le i \le t$, colliding with $e_t e'_t \in G_B$; Figure~32 of that paper confirms the split-terminal coloring of Lemma~\ref{lem:fans}(2) with support edge $d_x a_y$ for $f_t$.} Set $A'' = A' \cup G_A$ and $B'' = B' \cup G_B$. Because $A' \cap G_A = \{d_x, a_w\}$ along the shared side $d_x a_w$, $A''$ is a connected COG by a \textbf{$2$-sum along a side} (Rule~2), in which $d_x a_y$ is a side (since $e_t a_y \in G_B$, not $G_A$). In red, $G_B$ is a star at $d_x$ (attached to $B'$ by a $1$-sum at $d_x$) plus the disjoint $2$-edge star $f_t$--$e_t$--$a_y$.
+
+  \emph{Step 2 (Fill the pocket $T_1$ with color swap):} The remaining pocket $T_1$ (same orientation) has chordless $3$-boundary $(e_t, a_y)$--$(a_y, \dots, a_w)$--$(e_1, \dots, e_t)$ and omits $d_x a_w$ (so fewer edges). Apply \textbf{State~I} to $T_1$ to get $(A_1, B_1)$ and \emph{swap colors}:
+  \[
+    A = A'' \cup B_1, \qquad B = B'' \cup A_1.
+  \]
+  Check both colors:
+  \begin{itemize}[leftmargin=1.4em]
+    \item \emph{In blue ($A = A'' \cup B_1$):} By State~I on $T_1$, $\mathrm{Split}(B_1; a_y, a_w)$ holds and every edge of $(e_1,\dots,e_t)$ is a \emph{bridge} of $B_1$ (its $c$-path). Thus $B_1$ meets $A''$ at $\{a_y\} \cup \{e_1,\dots,e_t\}$, where $\{a_y\}$ lies in one component of $B_1$ and $\{e_1,\dots,e_t\}$ lies in the other. Hence $B_1$ splits into $B_1^{(a_y)}$ (attached to $A''$ by a \textbf{$1$-sum} at $a_y$, Rule~1) and $B_1^{(e)}$ (attached to $A''$ along the bridge path $(e_1,\dots,e_t) \subseteq A''$ by \textbf{Bridge-Path Gluing}, Rule~3). Thus $A$ is a connected COG preserving $d_x a_y$ as a side and all $d$- and $b$-bridges.
+    \item \emph{In red ($B = B'' \cup A_1$):} First, $A_1$ is a connected COG with side $e_t a_y$ and bridges $a_y \dots a_w$; attaching the pendant edge $e_t f_t$ at $e_t$ (Rule~1) keeps $A_1 \cup \{e_t f_t\}$ a connected COG (already containing $e_t a_y$), which meets $B' \cup \{\text{star at } d_x\}$ only at $\{a_w\}$. Hence a single \textbf{$1$-sum} at $a_w$ (Rule~1) yields $B$, preserving $\mathrm{Split}(B; b_1, b_q)$ and all $a$- and $c$-bridges.
+  \end{itemize}
+
+  \item \textbf{Case 2.2.4 ($z = x - 1$ and $w > y$).} Here we peel \emph{two} fans simultaneously:
+  \begin{itemize}[leftmargin=1.4em]
+    \item Sweep neighbors of $d_{x-1}$ clockwise from $a_w$ to $d_x$: $(e_1,\dots,e_{t+1})$ with $e_1 = a_w$, $e_{t+1} = d_x$, $t \ge 2$.
+    \item Sweep neighbors of $d_x$ counterclockwise from $a_y$ to $d_{x-1}$: $(f_1,\dots,f_{u+2})$ with $f_1 = a_y$, $f_{u+1} = e_t$, $f_{u+2} = d_{x-1}$, $u \ge 1$. (The two sweeps share the face $(d_{x-1}, e_t, d_x)$, so $f_{u+1} = e_t$.)
+  \end{itemize}
+  \emph{Step 1 (Attach the double fan):} Color the $d_{x-1}$-fan $(e_1,\dots,e_{t+1})$ via \textbf{Lemma~\ref{lem:fans}(1)} (Spoke-Terminated Fan, hub $d_{x-1}$), and color the $d_x$-fan $(f_1,\dots,f_{u+1})$ via \textbf{Lemma~\ref{lem:fans}(2)} (Split-Terminal Fan, hub $d_x$, with $f_u f_{u+1} = f_u e_t$ placed in $G_B$ and its $f$-vertex $f'_u$ capped onto the spoke $d_x e_t$). The two blue fans meet only along the single shared edge $d_x e_t$, which is a \emph{side} of both: it is the final rim edge of the $d_{x-1}$-fan (unique common neighbor $d_{x-1}$ by Lemma~\ref{lem:fans}(1)) and the final spoke of the $d_x$-fan (unique common neighbor $f'_u$ by Lemma~\ref{lem:fans}(2)). Hence the union $G_A$ of the two blue fans is a connected COG by a \textbf{$2$-sum along side $d_x e_t$} (Rule~2), in which $d_{x-1} a_w$ and $d_x a_y$ are both sides and $d_{x-1} d_x \in G_A$.
+
+  Now glue $G_A$ onto $A'$ along $\{d_x, d_{x-1}, a_w\}$ via \textbf{Bridge-Side Hinge Gluing} (Rule~5b, since $d_x d_{x-1}$ is a bridge of $A'$ and $d_{x-1} a_w$ is a side of both), producing a connected COG $A'' = A' \cup G_A$. In red, $G_B$ consists of a star at $d_{x-1}$ and a star at $d_x$ (each $1$-summed onto $B'$), plus the disjoint $3$-edge path $e'_t$--$e_t$--$f_u$--$f'_u$.
+
+  \emph{Step 2 (Fill the pocket $T_1$ with color swap):} The remaining pocket $T_1$ (same orientation) has chordless $3$-boundary $(e_t, f_u, \dots, f_1 = a_y)$--$(a_y,\dots,a_w)$--$(e_1 = a_w, \dots, e_t)$ and strictly fewer edges. Apply \textbf{State~I} to $T_1$ to get $(A_1, B_1)$ and \emph{swap colors}:
+  \[
+    A = A'' \cup B_1, \qquad B = B'' \cup A_1.
+  \]
+  Check both colors:
+  \begin{itemize}[leftmargin=1.4em]
+    \item \emph{In blue ($A = A'' \cup B_1$):} By State~I on $T_1$, $\mathrm{Split}(B_1; a_y, a_w)$ holds, every edge of $(f_u,\dots,f_1 = a_y)$ is a bridge of $B_1$ (its $a$-tail, in the $a_y$-component), and every edge of $(e_1 = a_w,\dots,e_t)$ is a bridge of $B_1$ (its $c$-path, in the $a_w$-component). Hence the two components of $B_1$ glue onto $A''$ along two \emph{disjoint} bridge paths $(f_1,\dots,f_u) \subseteq A''$ and $(e_1,\dots,e_t) \subseteq A''$ via two applications of \textbf{Bridge-Path Gluing} (Rule~3). Thus $A$ is a connected COG preserving $d_x a_y$ as a side and all $d$- and $b$-bridges.
+    \item \emph{In red ($B = B'' \cup A_1$):} $A_1$ is a connected COG containing $e_t f_u$ (its $a_1 a_2$ side) and bridges $a_y \dots a_w$. Attach the two pendant edges $e_t e'_t$ and $f_u f'_u$ by two $1$-sums (Rule~1); the resulting connected COG meets $B' \cup \{\text{stars at } d_{x-1}, d_x\}$ only at $\{a_w\}$, so one final \textbf{$1$-sum} at $a_w$ (Rule~1) gives $B$ with $\mathrm{Split}(B; b_1, b_q)$ and all $a$- and $c$-bridges intact.
+  \end{itemize}
+\end{itemize}
+
+This completes the mutual strong induction for Theorem~\ref{thm:two-state}, which by Theorem~\ref{thm:socket} proves Theorem~\ref{thm:outerthickness} for all finite simple planar graphs. \qed
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.80, every node/.style={font=\footnotesize}]
+  % 2.2.1
+  \begin{scope}[xshift=0cm]
+    \coordinate (DX) at (-0.9,-0.6);
+    \coordinate (AY) at (-0.5,1.0);
+    \coordinate (AW) at (1.1,0.8);
+    \coordinate (V) at (-0.08,0.4);
+    \draw[blueA, line width=1.8pt] (DX) -- (AY);
+    \draw[blueA, thick] (DX) -- (AW);
+    \draw[blueA, thick] (DX) -- (V) -- (AY);
+    \draw[redB, thick] (AY) -- (AW) (AW) -- (V);
+    \foreach \p/\l/\pos in {DX/$d_x$/below left, AY/$a_y$/above left, AW/$a_{y+1}$/above right}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \fill[fgray] (V) circle (2pt);
+    \node[below=1.2cm] at (0.1,0) {\textbf{Case 2.2.1}};
+  \end{scope}
+
+  % 2.2.2
+  \begin{scope}[xshift=3.9cm]
+    \coordinate (DX) at (-1.1,0.1);
+    \coordinate (DZ) at (0.2,-0.7);
+    \coordinate (AY) at (0.6,1.0);
+    \coordinate (V) at (-0.1,0.12);
+    \draw[blueA, line width=1.8pt] (DX) -- (AY);
+    \draw[blueA, dashed, line width=1.4pt] (DX) -- (DZ);
+    \draw[blueA, thick] (DZ) -- (AY) (DX) -- (V) -- (DZ);
+    \draw[redB, thick] (AY) -- (V);
+    \foreach \p/\l/\pos in {DX/$d_x$/left, DZ/$d_{x-1}$/below, AY/$a_y$/above}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \fill[fgray] (V) circle (2pt);
+    \node[below=1.2cm] at (-0.1,0) {\textbf{Case 2.2.2}};
+  \end{scope}
+
+  % 2.2.3
+  \begin{scope}[xshift=8.4cm]
+    \coordinate (DX) at (-0.4,-0.8);
+    \coordinate (AY) at (-1.5,0.7);
+    \coordinate (AW) at (1.5,0.7);
+    \coordinate (E2) at (0.4,0.3);
+    \coordinate (ET) at (-0.6,0.3);
+    \coordinate (F1) at (0.55,-0.15);
+    \coordinate (FT) at (-0.85,-0.02);
+    \fill[softbg] (AY) -- (-0.2,1.45) -- (AW) -- (E2) -- (ET) -- cycle;
+    \node[ink, font=\scriptsize] at (0.05,0.92) {$T_1$ (swap)};
+    \draw[redB, dashed, thick] (AY) -- (-0.2,1.45) -- (AW);
+    \draw[blueA, line width=1.8pt] (DX) -- (AY);
+    \draw[blueA, thick] (DX) -- (AW) (DX) -- (E2) (DX) -- (ET) (AW) -- (E2) -- (ET);
+    \draw[blueA, thick] (AW) -- (F1) -- (E2) (DX) -- (FT) -- (AY);
+    \draw[redB, thick] (DX) -- (F1) (ET) -- (FT) (ET) -- (AY);
+    \foreach \p/\l/\pos in {DX/$d_x$/below, AY/$a_y$/left, AW/$a_w$/right}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \fill[ink] (ET) circle (2.2pt) node[above=1pt, font=\scriptsize] {$e_t$};
+    \fill[ink] (E2) circle (2.2pt);
+    \foreach \p in {F1,FT}{\fill[fgray] (\p) circle (2pt);}
+    \node[below=1.2cm] at (0,0) {\textbf{Case 2.2.3 (Split Fan)}};
+  \end{scope}
+
+  % 2.2.4
+  \begin{scope}[xshift=13.7cm]
+    \coordinate (DX) at (-1.1,-0.75);
+    \coordinate (DZ) at (0.7,-0.75);
+    \coordinate (AY) at (-1.6,0.8);
+    \coordinate (AW) at (1.6,0.8);
+    \coordinate (FU) at (-0.75,0.28);
+    \coordinate (ET) at (0.25,0.28);
+    \fill[softbg] (AY) -- (0,1.48) -- (AW) -- (ET) -- (FU) -- cycle;
+    \node[ink, font=\scriptsize] at (0,0.95) {$T_1$ (swap)};
+    \draw[redB, dashed, thick] (AY) -- (0,1.48) -- (AW);
+    \draw[blueA, line width=1.8pt] (DX) -- (AY);
+    \draw[blueA, dashed, thick] (DX) -- (DZ);
+    \draw[blueA, thick] (DZ) -- (AW) (DZ) -- (ET) (DX) -- (ET) (DX) -- (FU) (AY) -- (FU) (AW) -- (ET);
+    \draw[redB, line width=1.4pt] (FU) -- (ET);
+    \foreach \p/\l/\pos in {DX/$d_x$/below left, DZ/$d_{x-1}$/below right, AY/$a_y$/left, AW/$a_w$/right}{\fill[ink] (\p) circle (2.2pt) node[\pos] {\l};}
+    \fill[ink] (FU) circle (2.2pt) node[above=1pt, font=\scriptsize] {$f_u$};
+    \fill[ink] (ET) circle (2.2pt) node[above=1pt, font=\scriptsize] {$e_t$};
+    \node[below=1.2cm] at (0,0) {\textbf{Case 2.2.4 (Double Fan)}};
+  \end{scope}
+\end{tikzpicture}
+\caption{The four interior peel subcases of Case~2.2 ($z \in \{x, x-1\}$, $w \ge y$). In Cases~2.2.3 and~2.2.4, the single red rim edge ($e_t a_y$ or $f_u e_t$) decouples the blue side $d_x a_y$ and allows $T_1$ to glue cleanly with swapped colors.}
+\label{fig:case22}
+\end{figure}
+
+% ============================================================================
+\section{Dictionary to the Machine-Verified Lean~4 Proof}
+\label{sec:lean-map}
+% ============================================================================
+
+Every definition, lemma, and inductive case in this exposition has been formally machine-checked in Lean~4 (zero \code{sorry}, zero custom axioms) in this repository. Table~\ref{tab:lean-map} maps each part of the human proof above to its exact Lean~4 counterpart.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{6.0cm}@{}}
+\toprule
+\textbf{Result in This Proof} & \textbf{Lean~4 Module} & \textbf{Key Formalized Theorem(s)} \\
+\midrule
+Theorem~\ref{thm:outerthickness} (Main Theorem) & \code{Main.lean} & \code{planar\_outerthickness\_le\_two} \\
+Lemma~\ref{lem:local-global} (Bridge/Side Dict.) & \code{Outerplanar.lean} & \code{IsChordal.isCOGBridge\_iff\_isBridge} \\
+Lemma~\ref{lem:cog-rules} (Rules 1--4) & \code{Outerplanar.lean} & \code{IsCOG.oneSum}, \code{twoSum\_side}, \code{glueAlongBridges} \\
+Lemma~\ref{lem:cog-rules} (Rules 5a--5b) & \code{Prop13\_14Defs.lean} & \code{glue\_twoComp\_to\_twoComp}, \code{glue\_bridge\_side\_fan} \\
+Lemma~\ref{lem:fans} (Capped Fans) & \code{Prop13\_14Defs} / \code{Case22} & \code{cappedRimFan\_props}, \code{cappedFan\_with\_splitLastFace\_props} \\
+Triangulation Augmentation & \code{PlanarTriangulation.lean} & \code{triangulatePlanarMap}, \code{splitSeparatingTriangle} \\
+Theorem~\ref{thm:socket} (Socket Theorem) & \code{Property17.lean} & \code{property\_17} \\
+Lemma~\ref{lem:adj-path} (Adjacent Path) & \code{CombinatorialMap.lean} & \code{WTriangulation.adjacentPath}, \code{case22\_find\_best\_zw} \\
+State~I: Base \& Cases 1.1--1.3 & \code{Prop13Cases.lean} & \code{prop13\_base\_K3}, \code{prop13\_case\_11}--\code{13} \\
+State~I: Cases 1.4.1--1.4.2 & \code{Prop13Case14.lean} & \code{prop13\_case\_14} \\
+State~II: Cases 2.1, 2.2.1--2.2.2 & \code{Prop14Case21.lean} & \code{prop14\_case\_21}, \code{prop14\_case\_221}, \code{prop14\_case\_222} \\
+State~II: Cases 2.2.3--2.2.4 & \code{Prop14Case22.lean} & \code{prop14\_case\_223}, \code{prop14\_case\_224} \\
+Theorem~\ref{thm:two-state} (Mutual Induction) & \code{Properties13\_14.lean} & \code{property\_13}, \code{property\_14} \\
+\bottomrule
+\end{tabular}
+\caption{One-to-one correspondence between this human-readable proof and the verified Lean~4 library.}
+\label{tab:lean-map}
+\end{table}
+
+\end{document}
